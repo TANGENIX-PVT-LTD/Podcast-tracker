@@ -203,7 +203,8 @@ final class PlaySounds {
         #endif
     }
 
-    private static let names = ["tick", "pop", "correct", "wrong", "ignite", "streak", "chest", "levelup", "complete", "freeze"]
+    /// Only two moments make sound: a right answer and a finished goal. Both were synthesized fresh (atelier) in Dec 2026.
+    private static let names = ["correct", "complete"]
 
     func preload() { for name in Self.names where players[name] == nil { load(name) } }
 
@@ -211,7 +212,7 @@ final class PlaySounds {
         guard let url = Self.bundle.url(forResource: name, withExtension: "wav", subdirectory: "Sounds")
                 ?? Self.bundle.url(forResource: name, withExtension: "wav") else { return }
         // Several voices per cue so rapid ticks overlap instead of cutting each other off.
-        players[name] = (0..<(name == "tick" || name == "pop" ? 4 : 2)).compactMap { _ in try? AVAudioPlayer(contentsOf: url) }
+        players[name] = (0..<2).compactMap { _ in try? AVAudioPlayer(contentsOf: url) }
         players[name]?.forEach { $0.enableRate = true; $0.prepareToPlay() }
     }
 

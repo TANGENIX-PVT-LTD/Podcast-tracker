@@ -15,7 +15,10 @@ struct FocusDayState: Codable, Equatable, Sendable {
     func remainingSeconds(on date: Date = Date()) -> Double {
         max(0, dailyTargetSeconds - (day == LearningCalendar.dateKey(for: date) ? creditedSeconds : 0))
     }
-    var isLocked: Bool { enabled && remainingSeconds() > 0 }
+    var isLocked: Bool { isLocked(on: Date()) }
+    func isLocked(on date: Date) -> Bool { enabled && remainingSeconds(on: date) > 0 }
+    /// Blocked apps and sites can only be changed once today's goal is done.
+    var canEditBlocks: Bool { remainingSeconds() == 0 }
     var remainingMinutes: Int { Int(ceil(remainingSeconds() / 60)) }
 
     /// Remote credit is admitted only by a foreground sync. Playback can then add local credit offline.

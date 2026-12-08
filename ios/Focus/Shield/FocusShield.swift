@@ -3,7 +3,10 @@ import ManagedSettingsUI
 import UIKit
 
 final class FocusShield: ShieldConfigurationDataSource {
-    override func configuration(shielding application: Application) -> ShieldConfiguration {
+    override func configuration(shielding application: Application) -> ShieldConfiguration { learningFirst() }
+    override func configuration(shielding webDomain: WebDomain) -> ShieldConfiguration { learningFirst() }
+
+    private func learningFirst() -> ShieldConfiguration {
         let state = FocusSnapshotStore.loadState()
         let minutes = Int(ceil(state.remainingSeconds() / 60))
         return ShieldConfiguration(backgroundBlurStyle: .systemMaterial, backgroundColor: .systemBackground,

@@ -31,7 +31,7 @@ struct PodTrackioWidgetProvider: TimelineProvider {
         completion(context.isPreview ? placeholder(in: context) : PodTrackioWidgetEntry(date: .now, snapshot: PodTrackioWidgetSnapshotStore.load()))
     }
 
-    /// Entries at the moments the mood should change on its own: now, 6pm (at risk), 10pm (last call) and midnight.
+    /// Entries at the moments the mood should change on its own: now, 6pm (at risk), 10pm (last call) and the 3 am day rollover.
     func getTimeline(in context: Context, completion: @escaping (Timeline<PodTrackioWidgetEntry>) -> Void) {
         let snapshot = PodTrackioWidgetSnapshotStore.load()
         let calendar = Calendar.current
@@ -40,7 +40,9 @@ struct PodTrackioWidgetProvider: TimelineProvider {
         for hour in [18, 22] {
             if let date = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: now), date > now { dates.append(date) }
         }
-        if let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) { dates.append(midnight) }
+        // The learning day rolls over at 3 am.
+        let dayStart = calendar.date(byAdding: .hour, value: 3, to: calendar.startOfDay(for: PodTrackioWidgetSnapshot.learningNow))!
+        if let next = calendar.date(byAdding: .day, value: 1, to: dayStart) { dates.append(next) }
         completion(Timeline(entries: dates.map { PodTrackioWidgetEntry(date: $0, snapshot: snapshot) },
                             policy: .after(now.addingTimeInterval(30 * 60))))
     }
@@ -61,7 +63,7 @@ extension PodTrackioWidgetSnapshot {
 
 private enum LearningCalendar {
     static var todayKeyForWidgets: String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: PodTrackioWidgetSnapshot.learningNow)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 }

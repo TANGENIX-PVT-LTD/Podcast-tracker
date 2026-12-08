@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import OSLog
 import SwiftUI
 
 enum AppSection: String, CaseIterable, Identifiable {
@@ -24,6 +25,14 @@ enum PlayerInspectorMode: String, CaseIterable, Identifiable {
     case notes = "Notes"
     case chat = "Chat"
     var id: String { rawValue }
+}
+
+private let syncLog = Logger(subsystem: "com.tangenix.podtrackio", category: "sync")
+
+/// Runs one cloud call; a failure is logged and returns nil instead of aborting the whole sync.
+private func attempt<T: Sendable>(_ label: String, _ operation: @Sendable () async throws -> T) async -> T? {
+    do { return try await operation() }
+    catch { syncLog.error("\(label, privacy: .public) failed: \(error.localizedDescription, privacy: .public)"); return nil }
 }
 
 @MainActor
@@ -134,14 +143,14 @@ final class AppViewModel: ObservableObject {
         let matches = podcasts.filter { podcast in
             let categoryName = category(for: podcast.categoryID)?.name ?? ""
             let collectionNames = collections
-                .filter { podcast.collectionIDs.contains($0.id) }
+                .filter { $0.contains(podcast) }
                 .map(\.title)
                 .joined(separator: " ")
             let matchesSearch = searchText.isEmpty || podcast.title.localizedCaseInsensitiveContains(searchText)
                 || categoryName.localizedCaseInsensitiveContains(searchText)
                 || collectionNames.localizedCaseInsensitiveContains(searchText)
             let matchesCategory = selectedCategoryID == nil || podcast.categoryID == selectedCategoryID
-            let matchesCollection = selectedCollectionID == nil || podcast.collectionIDs.contains(selectedCollectionID!)
+            let matchesCollection = selectedCollectionID == nil || collections.first { $0.id == selectedCollectionID }?.contains(podcast) == true
             return matchesSearch && matchesCategory && matchesCollection
         }
         guard let selectedCollectionID,
@@ -324,25 +333,24 @@ final class AppViewModel: ObservableObject {
         let currentActivities = activities
         let currentSummaries = summaries
         let currentCollections = collections
+        let loop = habitLoop
         Task {
-            do {
-                if let result = try? await SupabaseClient.shared.syncHabitLoop(habitLoop) {
-                    guard AuthManager.shared.userId == syncOwner else { return }
-                    habitLoop.legacyXP = result.legacyXP
-                    habitLoop.startedDay = result.startedDay
-                    habitLoop.merge(result.events)
-                    reconcileHabitLoop(celebrate: false)
-                    saveLocalData()
-                }
-                guard AuthManager.shared.userId == syncOwner else { return }
-                try await SupabaseClient.shared.upsertStats(currentStats)
-                try await SupabaseClient.shared.upsertPodcasts(currentPodcasts, categories: currentCategories)
-                try await SupabaseClient.shared.upsertCategories(currentCategories)
-                try await SupabaseClient.shared.upsertActivities(currentActivities)
-                try await SupabaseClient.shared.upsertSummaries(currentSummaries)
-                try await SupabaseClient.shared.upsertCollections(currentCollections)
-            } catch {
-                print("Cloud sync deferred: \(error.localizedDescription)")
+            // Each upload is independent: one failing table must never hold back the others (summaries were
+            // last in a single chain, so any earlier failure silently kept them off the other devices).
+            async let loopResult = attempt("habit loop") { try await SupabaseClient.shared.syncHabitLoop(loop) }
+            async let statsDone: Void? = attempt("stats") { try await SupabaseClient.shared.upsertStats(currentStats) }
+            async let podcastsDone: Void? = attempt("podcasts") { try await SupabaseClient.shared.upsertPodcasts(currentPodcasts, categories: currentCategories) }
+            async let categoriesDone: Void? = attempt("categories") { try await SupabaseClient.shared.upsertCategories(currentCategories) }
+            async let activitiesDone: Void? = attempt("activities") { try await SupabaseClient.shared.upsertActivities(currentActivities) }
+            async let summariesDone: Void? = attempt("summaries") { try await SupabaseClient.shared.upsertSummaries(currentSummaries) }
+            async let collectionsDone: Void? = attempt("collections") { try await SupabaseClient.shared.upsertCollections(currentCollections) }
+            _ = await (statsDone, podcastsDone, categoriesDone, activitiesDone, summariesDone, collectionsDone)
+            if let result = await loopResult, AuthManager.shared.userId == syncOwner {
+                habitLoop.legacyXP = result.legacyXP
+                habitLoop.startedDay = result.startedDay
+                habitLoop.merge(result.events)
+                reconcileHabitLoop(celebrate: false)
+                saveLocalData()
             }
         }
     }
@@ -385,8 +393,16 @@ final class AppViewModel: ObservableObject {
         defer { syncInFlight = false }
         do {
             let wasComplete = streakProtectedToday
+            // Start every download now so they run alongside the habit sync instead of after it.
+            async let remotePodcasts = attempt("fetch podcasts") { try await SupabaseClient.shared.fetchPodcasts() }
+            async let remoteStats = attempt("fetch stats") { try await SupabaseClient.shared.fetchStats() }
+            async let remoteCategories = attempt("fetch categories") { try await SupabaseClient.shared.fetchCategories() }
+            async let remoteActivities = attempt("fetch activities") { try await SupabaseClient.shared.fetchActivities() }
+            async let remoteSummaries = attempt("fetch summaries") { try await SupabaseClient.shared.fetchSummaries() }
+            async let remoteCollections = attempt("fetch collections") { try await SupabaseClient.shared.fetchCollections() }
+            let loop = habitLoop
             do {
-                let value = try await SupabaseClient.shared.syncHabitLoop(habitLoop)
+                let value = try await SupabaseClient.shared.syncHabitLoop(loop)
                 guard AuthManager.shared.userId == syncOwner else { return }
                 habitLoop.legacyXP = value.legacyXP
                 habitLoop.startedDay = value.startedDay
@@ -398,39 +414,48 @@ final class AppViewModel: ObservableObject {
             } catch {
                 FocusModeController.shared.message = "Learning sync is unavailable. Your local progress is safe. Reopen PodTrackio online to unlock with another device’s learning."
             }
-            async let remotePodcasts = SupabaseClient.shared.fetchPodcasts()
-            async let remoteStats = SupabaseClient.shared.fetchStats()
-            async let remoteCategories = SupabaseClient.shared.fetchCategories()
-            async let remoteActivities = SupabaseClient.shared.fetchActivities()
-            async let remoteSummaries = SupabaseClient.shared.fetchSummaries()
-            async let remoteCollections = SupabaseClient.shared.fetchCollections()
-            let result = try await (remotePodcasts, remoteStats, remoteCategories, remoteActivities, remoteSummaries, remoteCollections)
+            let result = await (remotePodcasts, remoteStats, remoteCategories, remoteActivities, remoteSummaries, remoteCollections)
+            guard result.0 != nil || result.4 != nil else { throw URLError(.notConnectedToInternet) }
 
             guard AuthManager.shared.userId == syncOwner else { return }
-            podcasts = mergePodcasts(local: podcasts, remote: result.0)
-            if let value = result.1 {
+            let serverPodcasts = result.0 ?? []
+            let serverSummaries = result.4 ?? []
+            if let remote = result.0 { podcasts = mergePodcasts(local: podcasts, remote: remote) }
+            if let value = result.1 ?? nil {
                 let local = stats
                 stats = value
                 stats.totalXP = max(local.totalXP, value.totalXP)
                 stats.longestStreak = max(local.longestStreak, value.longestStreak)
             }
-            if !result.2.isEmpty { categories = mergeByUpdatedAt(local: categories, remote: result.2) }
-            if !result.3.isEmpty { activities = mergeByID(local: activities, remote: result.3) }
-            if !result.4.isEmpty { summaries = mergeSummaries(local: summaries, remote: result.4) }
-            if !result.5.isEmpty { collections = mergeCollections(local: collections, remote: result.5) }
+            if let remote = result.2, !remote.isEmpty { categories = mergeByUpdatedAt(local: categories, remote: remote) }
+            if let remote = result.3, !remote.isEmpty { activities = mergeByID(local: activities, remote: remote) }
+            if !serverSummaries.isEmpty { summaries = mergeSummaries(local: summaries, remote: serverSummaries) }
+            if let remote = result.5, !remote.isEmpty { collections = mergeCollections(local: collections, remote: remote) }
             reconcileHabitLoop(celebrate: false)
             seedMissingCategoriesAndRepairReferences()
             restoreAchievementUnlocks()
             saveLocalData()
 
-            // If we have local podcasts/categories/stats that remote didn't have, persist them upstream
+            // Upload only what the server is missing or has older, instead of the whole library every time.
             if AuthManager.shared.isAuthenticated {
-                try? await SupabaseClient.shared.upsertPodcasts(podcasts, categories: categories)
-                try? await SupabaseClient.shared.upsertStats(stats)
-                try? await SupabaseClient.shared.upsertCollections(collections)
+                let serverPodcastByID = Dictionary(serverPodcasts.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                let changedPodcasts = result.0 == nil ? [] : podcasts.filter { SyncDiff.differs($0, from: serverPodcastByID[$0.id]) }
+                let serverSummaryByID = Dictionary(serverSummaries.map { ($0.podcastID, $0) }, uniquingKeysWith: { a, _ in a })
+                let changedSummaries = result.4 == nil ? [] : summaries.filter { SyncDiff.differs($0, from: serverSummaryByID[$0.podcastID]) }
+                let changedCollections: [PodcastCollection] = result.5.map { remote -> [PodcastCollection] in
+                    let byID = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                    return collections.filter { SyncDiff.differs($0, from: byID[$0.id]) }
+                } ?? []
+                let (currentStats, currentCategories) = (stats, categories)
+                async let a: Void? = changedPodcasts.isEmpty ? () : attempt("upload podcasts") { try await SupabaseClient.shared.upsertPodcasts(changedPodcasts, categories: currentCategories) }
+                async let b: Void? = changedSummaries.isEmpty ? () : attempt("upload summaries") { try await SupabaseClient.shared.upsertSummaries(changedSummaries) }
+                async let c: Void? = changedCollections.isEmpty ? () : attempt("upload collections") { try await SupabaseClient.shared.upsertCollections(changedCollections) }
+                async let d: Void? = attempt("upload stats") { try await SupabaseClient.shared.upsertStats(currentStats) }
+                _ = await (a, b, c, d)
+                if !changedSummaries.isEmpty { syncLog.info("Uploaded \(changedSummaries.count) summaries the server was missing") }
             }
         } catch {
-            print("Cloud sync unavailable; using the local learning workspace: \(error.localizedDescription)")
+            syncLog.error("Cloud sync unavailable: \(error.localizedDescription, privacy: .public)")
         }
     }
 
@@ -805,6 +830,13 @@ final class AppViewModel: ObservableObject {
         else { summaries.append(summary) }
         unlockAchievement("first_summary")
         saveData()
+        uploadSummariesNow([summary])
+    }
+
+    /// Pushes summaries straight away so other devices see them on their next sync.
+    private func uploadSummariesNow(_ values: [PodcastSummary]) {
+        guard AuthManager.shared.isAuthenticated, !values.isEmpty else { return }
+        Task { _ = await attempt("summary upload") { try await SupabaseClient.shared.upsertSummaries(values) } }
     }
 
     func toggleAction(podcastID: UUID, actionID: UUID) {

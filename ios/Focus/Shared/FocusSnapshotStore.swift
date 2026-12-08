@@ -53,12 +53,17 @@ enum FocusSnapshotStore {
         if #available(iOS 26.4, *), status == .approvedWithDataAccess { return true }
         return status == .approved
     }
-    static func apply() {
+    /// `fromExtension`: the DeviceActivity monitor runs this at 3 am while PodTrackio is closed.
+    /// AuthorizationCenter does not report a reliable status inside extensions, so checking it there
+    /// cleared the shield every night until the app was opened. ManagedSettings writes are already
+    /// no-ops without Screen Time approval, so extensions skip the check.
+    static func apply(on date: Date = Date(), fromExtension: Bool = false) {
         guard let state = try? readState() else { return }
-        guard authorized, state.isLocked else {
+        guard fromExtension || authorized, state.isLocked(on: date) else {
             store.clearAllSettings(); return
         }
-        let tokens = loadSelection().applicationTokens
-        if !tokens.isEmpty { store.shield.applications = tokens }
+        let selection = loadSelection()
+        store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
+        store.shield.webDomains = selection.webDomainTokens.isEmpty ? nil : selection.webDomainTokens
     }
 }

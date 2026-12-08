@@ -2,6 +2,32 @@ import AppKit
 import SwiftUI
 import WebKit
 
+/// SwiftUI sizes this container, never the web view itself. When YouTube's fullscreen button is pressed,
+/// WebKit moves the web view into its own fullscreen window; if SwiftUI owned the web view's frame it kept
+/// forcing the old size, so fullscreen showed a black screen with the video still small.
+final class YouTubePlayerContainer: NSView {
+    let webView: WKWebView
+    init(webView: WKWebView) {
+        self.webView = webView
+        super.init(frame: .zero)
+        webView.translatesAutoresizingMaskIntoConstraints = true
+        webView.autoresizingMask = [.width, .height]
+        addSubview(webView)
+    }
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        // Only size the web view while it is ours; during fullscreen WebKit owns it.
+        if webView.superview === self { webView.frame = bounds }
+    }
+
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        if subview === webView { webView.frame = bounds }
+    }
+}
+
 struct YouTubeWebView: NSViewRepresentable {
     let videoId: String
     let startPosition: Double
@@ -11,7 +37,7 @@ struct YouTubeWebView: NSViewRepresentable {
     let onPlayStateChange: (Bool) -> Void
     let onError: () -> Void
 
-    func makeNSView(context: Context) -> WKWebView {
+    func makeNSView(context: Context) -> YouTubePlayerContainer {
         let configuration = WKWebViewConfiguration()
         configuration.allowsAirPlayForMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -37,17 +63,19 @@ struct YouTubeWebView: NSViewRepresentable {
         webView.allowsBackForwardNavigationGestures = false
         controller.attach(webView: webView)
         loadVideo(in: webView, videoId: videoId, start: startPosition)
-        return webView
+        return YouTubePlayerContainer(webView: webView)
     }
 
-    func updateNSView(_ webView: WKWebView, context: Context) {
+    func updateNSView(_ container: YouTubePlayerContainer, context: Context) {
+        let webView = container.webView
         guard context.coordinator.currentVideoId != videoId else { return }
         context.coordinator.currentVideoId = videoId
         controller.attach(webView: webView)
         loadVideo(in: webView, videoId: videoId, start: startPosition)
     }
 
-    static func dismantleNSView(_ webView: WKWebView, coordinator: Coordinator) {
+    static func dismantleNSView(_ container: YouTubePlayerContainer, coordinator: Coordinator) {
+        let webView = container.webView
         webView.stopLoading()
         webView.navigationDelegate = nil
         for name in Coordinator.messageNames {

@@ -99,7 +99,9 @@ extension HabitLoop {
     func weekStrip(activities: [DailyLearningActivity], now: Date = Date(), calendar: Calendar = .current) -> [StreakDay] {
         var monday = calendar
         monday.firstWeekday = 2; monday.minimumDaysInFirstWeek = 4
-        let start = monday.dateInterval(of: .weekOfYear, for: now)?.start ?? calendar.startOfDay(for: now)
+        let learningNow = LearningCalendar.learningDate(now, calendar: calendar)
+        let weekStart = monday.dateInterval(of: .weekOfYear, for: learningNow)?.start ?? calendar.startOfDay(for: learningNow)
+        let start = calendar.date(byAdding: .hour, value: LearningCalendar.dayStartHour, to: weekStart) ?? weekStart
         let learned = learningDays(activities: activities)
         let frozen = streak(activities: activities, now: now, calendar: calendar).frozenDays
         let today = LearningCalendar.dateKey(for: now, calendar: calendar)

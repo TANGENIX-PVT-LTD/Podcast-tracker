@@ -312,7 +312,9 @@ struct HabitLoop: Codable, Sendable {
 
     private func weekStart(for date: Date, calendar: Calendar) -> Date {
         var monday = calendar; monday.firstWeekday = 2; monday.minimumDaysInFirstWeek = 4
-        return monday.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
+        let start = monday.dateInterval(of: .weekOfYear, for: LearningCalendar.learningDate(date, calendar: calendar))?.start
+            ?? calendar.startOfDay(for: LearningCalendar.learningDate(date, calendar: calendar))
+        return calendar.date(byAdding: .hour, value: LearningCalendar.dayStartHour, to: start) ?? start
     }
 
     mutating func merge(_ remote: [HabitEvent]) {

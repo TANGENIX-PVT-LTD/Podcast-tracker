@@ -532,3 +532,26 @@ extension SupabaseClient {
     }
 
 }
+
+/// Decides whether a local item differs from the server copy. Both sides are encoded exactly as an upload
+/// would be (whole-second dates), so a local Date with fractional seconds does not count as a change.
+enum SyncDiff {
+    private static func fingerprint<T: Encodable>(_ value: T) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = .sortedKeys
+        return try? encoder.encode(value)
+    }
+    static func differs(_ local: Podcast, from server: Podcast?) -> Bool {
+        guard let server else { return true }
+        return fingerprint(PodcastDTO(model: local, legacyCategory: "")) != fingerprint(PodcastDTO(model: server, legacyCategory: ""))
+    }
+    static func differs(_ local: PodcastSummary, from server: PodcastSummary?) -> Bool {
+        guard let server else { return true }
+        return fingerprint(SummaryDTO(local)) != fingerprint(SummaryDTO(server))
+    }
+    static func differs(_ local: PodcastCollection, from server: PodcastCollection?) -> Bool {
+        guard let server else { return true }
+        return fingerprint(CollectionDTO(local)) != fingerprint(CollectionDTO(server))
+    }
+}

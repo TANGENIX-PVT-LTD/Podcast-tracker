@@ -264,6 +264,7 @@ struct IOSSettingsView: View {
                 Section("Experience") {
                     NavigationLink { IOSAppearanceSettings() } label: { settingsLabel("Appearance", "paintpalette.fill", .purple) }
                     NavigationLink { IOSHabitSettings() } label: { settingsLabel("Learning goals", "target", .blue) }
+                    NavigationLink { FocusModeSettingsView(embedded: true) } label: { settingsLabel("Focus & blocking", "lock.shield.fill", .red) }
                     NavigationLink { IOSNotificationSettings() } label: { settingsLabel("Notifications", "bell.badge.fill", .red) }
                 }
                 Section("Workspace") {
@@ -731,7 +732,7 @@ private struct IOSCollectionSettings: View {
                         Image(systemName: "rectangle.stack.fill").foregroundStyle(.tint)
                         VStack(alignment: .leading) {
                             Text(collection.title)
-                            Text("\(viewModel.podcasts.filter { $0.collectionIDs.contains(collection.id) }.count) episodes")
+                            Text("\(viewModel.podcasts.filter { collection.contains($0) }.count) episodes")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()

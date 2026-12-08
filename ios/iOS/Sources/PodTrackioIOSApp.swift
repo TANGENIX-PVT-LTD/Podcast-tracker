@@ -28,6 +28,15 @@ struct PodTrackioIOSApp: App {
                 .environmentObject(authManager)
                 .applyingAppTheme()
                 .fontDesign(.rounded)
+                // While open, pick up summaries and progress from the Mac without needing to reopen the app.
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(60))
+                        guard !Task.isCancelled else { return }
+                        viewModel.refreshCloudData()
+                    }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {

@@ -451,8 +451,20 @@ final class AuthManager: ObservableObject {
 
     /// Uses the stored refresh token to obtain a new access token from Supabase.
     /// On success, updates stored tokens and fetches the user profile.
+    private var refreshTask: Task<Bool, Never>?
+
+    /// Concurrent requests that hit 401 share one refresh; parallel refreshes would race on the rotating refresh token.
     @discardableResult
     func refreshAccessToken() async -> Bool {
+        if let refreshTask { return await refreshTask.value }
+        let task = Task { await performRefreshAccessToken() }
+        refreshTask = task
+        let refreshed = await task.value
+        refreshTask = nil
+        return refreshed
+    }
+
+    private func performRefreshAccessToken() async -> Bool {
         guard let refresh = refreshToken else {
             print("⚠️ AuthManager: No refresh token available")
             return false

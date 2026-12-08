@@ -40,8 +40,11 @@ struct PodTrackioWidgetSnapshot: Codable, Equatable, Sendable {
     var nextEpisodeResumeLabel: String? = nil
     var hasThumbnail: Bool = false
 
+    /// Learning days start at 3 am, matching LearningCalendar.dayStartHour in the app.
+    static var learningNow: Date { Calendar.current.date(byAdding: .hour, value: -3, to: Date()) ?? Date() }
+
     private var todayKey: String {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: Self.learningNow)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
@@ -72,7 +75,7 @@ struct PodTrackioWidgetSnapshot: Codable, Equatable, Sendable {
     var currentWeekStates: [String] {
         guard weekStates.count == 7 else { return Array(repeating: "future", count: 7) }
         guard snapshotDay != todayKey else { return weekStates }
-        let todayIndex = (Calendar.current.component(.weekday, from: Date()) + 5) % 7
+        let todayIndex = (Calendar.current.component(.weekday, from: Self.learningNow) + 5) % 7
         return weekStates.enumerated().map { index, state in
             if index == todayIndex { return "today" }
             if state == "today" { return index < todayIndex ? "missed" : "future" }

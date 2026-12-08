@@ -632,6 +632,18 @@ struct LibraryManagementTests {
         #expect(item.id == "scheduled.\(id.uuidString)")
     }
 
+    @Test func browserCollectionFindsExistingEpisodesWithoutRewritingMembership() {
+        let podcast = Podcast(title: "Saved before import", url: "x", youtubeVideoId: "aaaaaaaaaaa", notes: "Keep notes", lastPlaybackPosition: 42)
+        let collection = PodcastCollection(title: "Browser playlist", sourcePlaylistID: "PLbrowser12345", sourceURL: "https://youtube.com/playlist?list=PLbrowser12345", videoIDs: ["aaaaaaaaaaa"])
+        #expect(collection.contains(podcast))
+        #expect(podcast.collectionIDs.isEmpty)
+        #expect(podcast.notes == "Keep notes")
+        #expect(podcast.lastPlaybackPosition == 42)
+        let legacy = Podcast(title: "Legacy", url: "x", youtubeVideoId: "bbbbbbbbbbb", collectionIDs: [collection.id])
+        #expect(collection.contains(legacy))
+        #expect(!collection.contains(Podcast(title: "Other", url: "x", youtubeVideoId: "ccccccccccc")))
+    }
+
     @Test func collectionKeepsPlaylistOrder() {
         let collection = PodcastCollection(
             title: "Course", sourcePlaylistID: "PL123", sourceURL: "https://youtube.com/playlist?list=PL123",

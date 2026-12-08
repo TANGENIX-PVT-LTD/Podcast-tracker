@@ -8,6 +8,10 @@ struct PodcastCollection: Identifiable, Codable, Hashable, Sendable {
     var dateAdded: Date = Date()
     var sortOrder: Int = 0
     var videoIDs: [String] = []
+
+    func contains(_ podcast: Podcast) -> Bool {
+        videoIDs.contains(podcast.youtubeVideoId) || podcast.collectionIDs.contains(id)
+    }
 }
 
 struct PlaylistEpisode: Identifiable, Equatable, Sendable {

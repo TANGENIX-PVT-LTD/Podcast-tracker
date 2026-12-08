@@ -210,41 +210,104 @@ struct HabitLoopPanel: View {
 struct FocusModeSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var controller = FocusModeController.shared
-        @State private var reviewed = false
+    @State private var reviewed = false
+    /// Shown inside Settings (a tab on Mac, a pushed page on iPhone) rather than as a sheet.
+    var embedded = false
+    private var canEdit: Bool { controller.state.canEditBlocks }
+    #if os(macOS)
+    @State private var newSite = ""
+
+    private func addSite() {
+        controller.addSite(newSite)
+        if controller.message == nil { newSite = "" }
+    }
+    #endif
     #if os(iOS)
     @State private var choice = FamilyActivitySelection()
     @State private var picker = false
     #endif
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            content.navigationTitle("Focus & blocking")
+        } else {
+            NavigationStack {
+                content
+                    .navigationTitle("Strict Focus Mode")
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            }
+            #if os(macOS)
+            .frame(minWidth: 520, minHeight: 520)
+            #endif
+        }
+    }
+
+    private var content: some View {
             Form {
                 Section("Learn first") {
-                    Text("Complete your adaptive daily learning goal on either device to unlock apps until midnight. Open PodTrackio on iPhone to sync learning completed on your Mac.")
+                    Text("Complete your adaptive daily learning goal on either device to unlock apps until 3 am. Open PodTrackio on iPhone to sync learning completed on your Mac.")
                     LabeledContent("Today's goal", value: "\(Int(controller.state.dailyTargetSeconds / 60)) minutes")
                     Text("Starts at five minutes. Every two successful days add one minute, up to 60. Missed days hold the level; today's target stays fixed.").font(.caption).foregroundStyle(.secondary)
-                    if controller.state.isLocked {
-                        Label("\(controller.state.remainingMinutes) minutes remaining. No in-app bypass.", systemImage: "lock.fill")
+                    if !canEdit {
+                        Label("\(controller.state.remainingMinutes) minutes left today. Finish your goal to change blocked apps and sites.", systemImage: "lock.fill")
+                    } else {
+                        Label("Today's goal is done. You can change blocked apps and sites until 3 am.", systemImage: "lock.open.fill")
                     }
                 }
                 #if os(iOS)
                 Section("Screen Time access") {
                     Button("Allow Screen Time access") { Task { await controller.authorize() } }
                     Text("\(String(describing: controller.authorization))").font(.caption)
-                    Button("Choose individual apps") { picker = true }.disabled(controller.state.isLocked)
+                    Button("Add or remove apps and websites") { picker = true }.disabled(!canEdit)
                     ForEach(Array(choice.applicationTokens), id: \.self) { token in Label(token).labelStyle(.titleAndIcon) }
+                    ForEach(Array(choice.webDomainTokens), id: \.self) { token in Label(token).labelStyle(.titleAndIcon) }
                     Toggle("I checked that PodTrackio and my playback apps are not selected", isOn: $reviewed)
-                        .disabled(controller.state.isLocked)
-                    Text("Choose individual apps only, without categories or websites. You can revoke access in iPhone Settings; PodTrackio cannot prevent that.")
+                        .disabled(!canEdit)
+                    Text("Choose individual apps and websites, not whole categories. Changes apply after you save. You can revoke access in iPhone Settings; PodTrackio cannot prevent that.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 #else
-                Section("Mac gate") {
-                    Button("Choose distracting apps…") { controller.chooseApps(); reviewed = false }.disabled(controller.state.isLocked)
-                    ForEach(controller.state.selectedNames, id: \.self) { Text($0) }
-                    Toggle("I reviewed these apps", isOn: $reviewed).disabled(controller.state.isLocked)
-                    Text("Best effort: selected apps are hidden while PodTrackio runs. Their work stays open. Quitting PodTrackio bypasses the gate.")
+                Section("Blocked apps") {
+                    ForEach(Array(controller.state.selectedNames.enumerated()), id: \.offset) { index, name in
+                        HStack {
+                            Text(name)
+                            Spacer()
+                            Button { controller.removeApp(at: index) } label: { Image(systemName: "minus.circle.fill") }
+                                .buttonStyle(.borderless).foregroundStyle(.red).disabled(!canEdit).help("Remove \(name)")
+                        }
+                    }
+                    Button("Add apps…") { controller.chooseApps(); reviewed = false }.disabled(!canEdit)
+                    Toggle("I reviewed these apps", isOn: $reviewed).disabled(!canEdit)
+                    Text("While you're blocked, the hard block quits these apps. Without it, PodTrackio only hides them while it is open.")
                         .font(.caption).foregroundStyle(.secondary)
+                }
+                Section("Blocked sites") {
+                    ForEach(controller.blockedSites, id: \.self) { site in
+                        HStack {
+                            Text(site)
+                            Spacer()
+                            Button { controller.removeSite(site) } label: { Image(systemName: "minus.circle.fill") }
+                                .buttonStyle(.borderless).foregroundStyle(.red).disabled(!canEdit).help("Remove \(site)")
+                        }
+                    }
+                    HStack {
+                        TextField("Add a site, like netflix.com", text: $newSite).onSubmit(addSite)
+                        Button("Add", action: addSite).disabled(newSite.isEmpty)
+                    }.disabled(!canEdit)
+                    Text("YouTube is blocked in Chrome and Comet only, so PodTrackio can still play it. Other sites are blocked everywhere.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Section("Hard block") {
+                    if controller.hardBlockInstalled {
+                        Label(canEdit ? "Today's goal is done. Sites and apps are unblocked until 3 am."
+                              : "Your blocked sites and apps stay blocked until today's goal is done.",
+                              systemImage: canEdit ? "lock.open.fill" : "lock.fill")
+                        Text("Runs as a system service, so quitting PodTrackio does not unblock. Safari is closed while blocked; use Chrome or Comet. Saved list changes only take effect on days you finish your goal.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("Not installed. Run blocker/install.sh with sudo from the PodTrackio source folder.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 #endif
                 Section {
@@ -254,8 +317,8 @@ struct FocusModeSettingsView: View {
                         #else
                         controller.configure(enabled: true)
                         #endif
-                    }.disabled(controller.state.isLocked || !reviewed)
-                    if controller.state.enabled && !controller.state.isLocked {
+                    }.disabled(!canEdit || !reviewed)
+                    if controller.state.enabled && canEdit {
                         Button("Disable future blocking", role: .destructive) {
                             controller.configure(enabled: false)
                         }
@@ -266,12 +329,6 @@ struct FocusModeSettingsView: View {
                 if let message = controller.message { Section { Text(message) } }
             }
             .formStyle(.grouped)
-            .navigationTitle("Strict Focus Mode")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-        #if os(macOS)
-        .frame(minWidth: 520, minHeight: 520)
-        #endif
         .onAppear {
             controller.refresh()
             #if os(iOS)

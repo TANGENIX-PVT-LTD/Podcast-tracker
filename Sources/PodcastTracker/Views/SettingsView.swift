@@ -10,6 +10,7 @@ struct SettingsView: View {
                 BrainSettingsView().tabItem { Label("Memory", systemImage: "brain") }
                 AppearanceSettingsView().tabItem { Label("Appearance", systemImage: "paintpalette") }
                 HabitSettingsView().tabItem { Label("Habits", systemImage: "target") }
+                FocusModeSettingsView(embedded: true).tabItem { Label("Focus & blocking", systemImage: "lock.shield") }
                 NotificationSettingsView().tabItem { Label("Notifications", systemImage: "bell") }
                 AISettingsView().tabItem { Label("AI", systemImage: "sparkles") }
                 #if !APP_STORE
@@ -216,7 +217,7 @@ private struct CollectionSettingsView: View {
                         Image(systemName: "rectangle.stack")
                         VStack(alignment: .leading) {
                             Text(collection.title)
-                            Text("\(viewModel.podcasts.filter { $0.collectionIDs.contains(collection.id) }.count) episodes")
+                            Text("\(viewModel.podcasts.filter { collection.contains($0) }.count) episodes")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
