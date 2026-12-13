@@ -1,0 +1,11 @@
+[
+  {
+    "color_token" : "green",
+    "created_at" : "2026-09-21T14:13:20Z",
+    "id" : "science",
+    "name" : "Science",
+    "sort_order" : 2,
+    "symbol_name" : "atom",
+    "updated_at" : "2026-09-21T15:13:20Z"
+  }
+]

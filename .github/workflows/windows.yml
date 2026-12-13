@@ -1,0 +1,108 @@
+# Lives at .github/workflows/windows.yml in the repository; the Windows tree is in windows/.
+name: Windows
+
+on:
+  push:
+    branches: [windows]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+  pull_request:
+    paths:
+      - 'windows/**'
+      - '.github/workflows/windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  YT_DLP_VERSION: '2026.12.12'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Generate local config from the macOS sources
+        # The publishable Supabase URL and anon key are read from the macOS client at build time
+        # so they are never duplicated into the Windows tree.
+        run: python scripts/generate_config.py ../Sources/PodcastTracker/Helpers/SupabaseClient.swift
+
+      - name: Copy the shared Brain canvas
+        run: Copy-Item -Recurse -Force ../Sources/PodcastTracker/Resources/BrainCanvas src/PodTrackio.App/BrainCanvas
+
+      - name: Download yt-dlp (checksum verified)
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $base = "https://github.com/yt-dlp/yt-dlp/releases/download/$env:YT_DLP_VERSION"
+          New-Item -ItemType Directory -Force src/PodTrackio.App/Tools | Out-Null
+          Invoke-WebRequest "$base/yt-dlp.exe" -OutFile src/PodTrackio.App/Tools/yt-dlp.exe
+          Invoke-WebRequest "$base/SHA2-256SUMS" -OutFile "$env:RUNNER_TEMP/SHA2-256SUMS"
+          $expected = (Get-Content "$env:RUNNER_TEMP/SHA2-256SUMS" | Where-Object { $_ -match '\s\*?yt-dlp\.exe$' }).Split(' ')[0].ToLowerInvariant()
+          $actual = (Get-FileHash src/PodTrackio.App/Tools/yt-dlp.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($expected -ne $actual) { throw "yt-dlp.exe checksum mismatch: $actual" }
+
+      - name: Test core library
+        run: dotnet test tests/PodTrackio.Core.Tests -c Release --logger "console;verbosity=normal"
+
+      - name: Publish single-file PodTrackio.exe
+        run: dotnet publish src/PodTrackio.App -c Release -r win-x64 --self-contained -p:Platform=x64 -p:PublishSingleFile=true -o out
+
+      - name: Check the artifact
+        run: |
+          $exe = Get-Item out/PodTrackio.exe
+          "PodTrackio.exe: {0:N1} MB" -f ($exe.Length / 1MB)
+          Get-ChildItem out | Format-Table Name, Length
+          (Get-FileHash $exe -Algorithm SHA256).Hash | Out-File out/PodTrackio.exe.sha256 -Encoding ascii
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PodTrackio-win-x64
+          path: |
+            windows/out/PodTrackio.exe
+            windows/out/PodTrackio.exe.sha256
+          if-no-files-found: error
+
+  draft-release:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: PodTrackio-win-x64
+          path: artifact
+
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: windows-v3.0.1
+        run: |
+          set -euo pipefail
+          notes="Unsigned build of PodTrackio for Windows from ${GITHUB_SHA::7}. Draft: not yet launched on real Windows hardware."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifact/PodTrackio.exe artifact/PodTrackio.exe.sha256 --clobber
+            gh release edit "$TAG" --draft --notes "$notes"
+          else
+            gh release create "$TAG" artifact/PodTrackio.exe artifact/PodTrackio.exe.sha256 --draft \
+              --target "$GITHUB_SHA" --title "PodTrackio for Windows 3.0.1 (draft)" --notes "$notes"
+          fi

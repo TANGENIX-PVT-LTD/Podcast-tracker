@@ -1,0 +1,13 @@
+{
+  "createdAt" : "2026-09-21T14:13:20Z",
+  "podcastID" : "11111111-2222-3333-4444-555555555555",
+  "segments" : [
+    {
+      "durationSeconds" : 2,
+      "startSeconds" : 1.5,
+      "text" : "t"
+    }
+  ],
+  "source" : "transcriptAPI",
+  "text" : "t"
+}

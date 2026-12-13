@@ -1,0 +1,8 @@
+{
+  "adaptiveBuildUpEnabled" : true,
+  "buildUpStepMinutes" : 1,
+  "currentDailyGoalMinutes" : 5,
+  "minimumQualifyingSessionMinutes" : 5,
+  "startingDailyGoalMinutes" : 5,
+  "targetDailyGoalMinutes" : 60
+}

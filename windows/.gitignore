@@ -1,0 +1,11 @@
+bin/
+obj/
+out/
+*.user
+.vs/
+# Generated from the macOS sources at build time; never commit.
+src/PodTrackio.Core/podtrackio.config.json
+src/PodTrackio.App/Tools/yt-dlp.exe
+# Copied or downloaded at build time (scripts/prepare.ps1, CI).
+src/PodTrackio.App/BrainCanvas/
+src/PodTrackio.App/Tools/

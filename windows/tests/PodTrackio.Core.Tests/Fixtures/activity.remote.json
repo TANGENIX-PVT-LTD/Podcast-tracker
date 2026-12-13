@@ -1,0 +1,16 @@
+[
+  {
+    "completed_podcast_ids" : [
+      "11111111-2222-3333-4444-555555555555"
+    ],
+    "daily_goal_xp_awarded" : true,
+    "date_key" : "2026-09-21",
+    "goal_completed" : true,
+    "goal_minutes" : 5,
+    "sessions" : 2,
+    "watched_seconds" : 400,
+    "weekly_goal_xp_awarded" : false,
+    "xp_awarded_minutes" : 6,
+    "xp_earned" : 6
+  }
+]

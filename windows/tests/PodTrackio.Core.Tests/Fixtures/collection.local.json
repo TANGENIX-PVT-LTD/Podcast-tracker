@@ -1,0 +1,13 @@
+[
+  {
+    "dateAdded" : "2026-09-21T14:13:20Z",
+    "id" : "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE",
+    "sortOrder" : 1,
+    "sourcePlaylistID" : "PLx",
+    "sourceURL" : "https:\/\/youtube.com\/playlist?list=PLx",
+    "title" : "PL",
+    "videoIDs" : [
+      "abcdefghijk"
+    ]
+  }
+]

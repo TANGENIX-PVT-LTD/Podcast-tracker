@@ -1,0 +1,35 @@
+{
+  "deviceID" : "dev",
+  "events" : [
+    {
+      "day" : "2026-09-21",
+      "detail" : "",
+      "id" : "playback\/dev\/2026-09-21",
+      "kind" : "playback",
+      "value" : 301
+    }
+  ],
+  "hapticsEnabled" : true,
+  "lastOpenedAt" : "2026-09-21T14:13:20Z",
+  "legacyXP" : 3,
+  "ownerID" : "owner",
+  "reminderHistory" : [
+
+  ],
+  "reviews" : [
+    {
+      "completedStages" : [
+        1
+      ],
+      "createdDay" : "2026-09-21",
+      "id" : "r",
+      "podcastID" : "11111111-2222-3333-4444-555555555555",
+      "questions" : [
+
+      ],
+      "transcriptDigest" : "x"
+    }
+  ],
+  "soundsEnabled" : true,
+  "startedDay" : "2026-09-01"
+}

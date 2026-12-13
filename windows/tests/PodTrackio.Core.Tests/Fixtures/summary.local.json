@@ -1,0 +1,47 @@
+[
+  {
+    "actionPlan" : [
+      {
+        "detail" : "D",
+        "id" : "99999999-8888-7777-6666-555555555555",
+        "isCompleted" : true,
+        "title" : "A"
+      }
+    ],
+    "actionPlanXPGranted" : true,
+    "brief" : "Brief",
+    "generatedAt" : "2026-09-21T14:13:20Z",
+    "keyTopics" : [
+      {
+        "explanation" : "E",
+        "id" : "99999999-8888-7777-6666-555555555555",
+        "timestampSeconds" : 12,
+        "title" : "T"
+      }
+    ],
+    "majorTakeaways" : [
+      {
+        "explanation" : "X",
+        "id" : "99999999-8888-7777-6666-555555555555",
+        "title" : "K"
+      }
+    ],
+    "model" : "apple-foundation",
+    "podcastID" : "11111111-2222-3333-4444-555555555555",
+    "sections" : [
+      {
+        "id" : "99999999-8888-7777-6666-555555555555",
+        "introduction" : "I",
+        "points" : [
+          {
+            "explanation" : "PE",
+            "id" : "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE",
+            "title" : "P"
+          }
+        ],
+        "title" : "S"
+      }
+    ],
+    "transcriptSource" : "transcriptAPI"
+  }
+]

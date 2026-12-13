@@ -1,0 +1,25 @@
+[
+  {
+    "byteCount" : 10,
+    "downloadedAt" : "2026-09-21T14:13:20Z",
+    "fileName" : "a.mp4",
+    "resolutionHeight" : 720,
+    "retention" : {
+      "automatic" : {
+        "expiresAt" : "2026-09-21T15:13:20Z"
+      }
+    },
+    "videoID" : "abcdefghijk"
+  },
+  {
+    "byteCount" : 10,
+    "downloadedAt" : "2026-09-21T14:13:20Z",
+    "fileName" : "b.mp4",
+    "retention" : {
+      "untilCompleted" : {
+
+      }
+    },
+    "videoID" : "bbcdefghijk"
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "currentStreak" : 0,
+  "dailyGoalMinutes" : 30,
+  "dailySecondsWatched" : 0,
+  "id" : "u",
+  "lastActiveDate" : "2026-09-21T14:13:20Z",
+  "longestSessionSeconds" : 0,
+  "longestStreak" : 0,
+  "podcastsCompleted" : 0,
+  "sessionsCount" : 0,
+  "totalNotesTaken" : 0,
+  "totalPodcastsAdded" : 0,
+  "totalSecondsWatched" : 0,
+  "totalXP" : 340,
+  "unlockedAchievementIds" : [
+    "first_listen"
+  ],
+  "weeklyGoalHours" : 5,
+  "weeklySecondsWatched" : 0
+}

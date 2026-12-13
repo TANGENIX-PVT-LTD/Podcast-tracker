@@ -1,0 +1,21 @@
+[
+  {
+    "categoryID" : "science",
+    "collectionIDs" : [
+      "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"
+    ],
+    "dateAdded" : "2026-09-21T14:13:20Z",
+    "duration" : 3600,
+    "id" : "11111111-2222-3333-4444-555555555555",
+    "isCompleted" : false,
+    "lastPlaybackPosition" : 60,
+    "lastWatchedDate" : "2026-09-21T15:13:20Z",
+    "notes" : "n",
+    "scheduledAt" : "2026-09-21T15:13:20Z",
+    "thumbnailURL" : "https:\/\/i.ytimg.com\/vi\/abcdefghijk\/hqdefault.jpg",
+    "title" : "Episode",
+    "totalWatchedSeconds" : 120.5,
+    "url" : "https:\/\/youtu.be\/abcdefghijk",
+    "youtubeVideoId" : "abcdefghijk"
+  }
+]
