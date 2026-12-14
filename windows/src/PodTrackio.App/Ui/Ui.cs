@@ -138,17 +138,32 @@ public static class U
 
     // MARK: Layout
 
+    /// Views keep some controls (search box, lists) across rebuilds; a XAML element can have one parent,
+    /// so it is taken out of the previous tree before it is placed in the new one.
+    public static T Detach<T>(T element) where T : UIElement
+    {
+        switch (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(element))
+        {
+            case Panel panel: panel.Children.Remove(element); break;
+            case Border border when border.Child == element: border.Child = null; break;
+            case ContentPresenter presenter when presenter.Content == element: presenter.Content = null; break;
+            case ContentControl control when control.Content == element: control.Content = null; break;
+        }
+        if (element is FrameworkElement { Parent: ContentControl owner } && owner.Content == element) owner.Content = null;
+        return element;
+    }
+
     public static StackPanel V(double spacing, params UIElement?[] children)
     {
         var panel = new StackPanel { Spacing = spacing };
-        foreach (var c in children) if (c is not null) panel.Children.Add(c);
+        foreach (var c in children) if (c is not null) panel.Children.Add(Detach(c));
         return panel;
     }
 
     public static StackPanel H(double spacing, params UIElement?[] children)
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = spacing };
-        foreach (var c in children) if (c is not null) { if (c is FrameworkElement f && f.VerticalAlignment == VerticalAlignment.Stretch) f.VerticalAlignment = VerticalAlignment.Center; panel.Children.Add(c); }
+        foreach (var c in children) if (c is not null) { if (c is FrameworkElement f && f.VerticalAlignment == VerticalAlignment.Stretch) f.VerticalAlignment = VerticalAlignment.Center; panel.Children.Add(Detach(c)); }
         return panel;
     }
 
@@ -157,7 +172,7 @@ public static class U
     {
         var grid = new Grid { ColumnSpacing = 12 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(leading);
+        grid.Children.Add(Detach(leading));
         var column = 1;
         foreach (var t in trailing)
         {
@@ -165,7 +180,7 @@ public static class U
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             if (t is FrameworkElement f) f.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn((FrameworkElement)t, column++);
-            grid.Children.Add(t);
+            grid.Children.Add(Detach(t));
         }
         if (leading is FrameworkElement l) l.VerticalAlignment = VerticalAlignment.Center;
         return grid;
@@ -183,7 +198,7 @@ public static class U
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 420 });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(rightWidth) });
         Grid.SetColumn(right, 1);
-        grid.Children.Add(left); grid.Children.Add(right);
+        grid.Children.Add(Detach(left)); grid.Children.Add(Detach(right));
         return grid;
     }
 
@@ -197,7 +212,7 @@ public static class U
         grid.Children.Add(new Border
         {
             Margin = new Thickness(0, 0, 0, lip), CornerRadius = new CornerRadius(radius), Padding = new Thickness(padding),
-            Background = Solid(fill ?? SurfaceColor), BorderBrush = Solid(border ?? EdgeColor), BorderThickness = new Thickness(2), Child = child,
+            Background = Solid(fill ?? SurfaceColor), BorderBrush = Solid(border ?? EdgeColor), BorderThickness = new Thickness(2), Child = Detach(child),
         });
         return grid;
     }

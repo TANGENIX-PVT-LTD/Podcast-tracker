@@ -333,6 +333,7 @@ public abstract class ViewBase : UserControl
     public void Render()
     {
         _signature = Signature();
+        Content = null;
         Content = Build();
     }
 

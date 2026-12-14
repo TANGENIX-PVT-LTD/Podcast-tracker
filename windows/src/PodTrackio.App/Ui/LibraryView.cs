@@ -24,8 +24,6 @@ public sealed class LibraryView : ViewBase
     protected override UIElement Build()
     {
         RebuildList();
-        var search = new Grid();
-        search.Children.Add(_search);
         var header = U.Row(
             U.V(4, U.Title("Library"), StorageLine()),
             _search, _show,
