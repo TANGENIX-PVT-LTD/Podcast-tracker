@@ -8,7 +8,7 @@ namespace PodTrackio.App.Ui;
 /// <summary>Port of LibraryView.swift: search, categories, collections, downloads and episode actions.</summary>
 public sealed class LibraryView : ViewBase
 {
-    private readonly TextBox _search = new() { PlaceholderText = "Search episodes and categories", Width = 300 };
+    private readonly TextBox _search = new() { PlaceholderText = "Search episodes and categories" };
     private readonly ComboBox _show = new() { ItemsSource = new[] { "All episodes", "In progress", "Not started", "Completed", "Downloaded", "Scheduled" }, SelectedIndex = 0, MinWidth = 150 };
     private readonly StackPanel _chips = new() { Spacing = 10 };
     private readonly StackPanel _list = new() { Spacing = 10 };
@@ -26,9 +26,16 @@ public sealed class LibraryView : ViewBase
         RebuildList();
         var header = U.Row(
             U.V(4, U.Title("Library"), StorageLine()),
-            _search, _show,
             U.Chunky("Add episode", () => _ = W.ShowAddEpisode(), Chunk.Primary, glyph: "\uE710"));
-        return U.Page(U.V(18, header, _chips, _list));
+        var filters = new Grid { ColumnSpacing = 12 };
+        filters.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 480 });
+        _search.MinWidth = 220;
+        filters.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        filters.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(_show, 1);
+        filters.Children.Add(U.Detach(_search));
+        filters.Children.Add(U.Detach(_show));
+        return U.Page(U.V(18, header, filters, _chips, _list));
     }
 
     private static UIElement StorageLine()
