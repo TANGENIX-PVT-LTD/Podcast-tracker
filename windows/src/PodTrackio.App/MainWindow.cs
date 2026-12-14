@@ -78,6 +78,9 @@ public sealed class MainWindow
     public void Render()
     {
         _rendered = true;
+        // _detail is reused across renders: detach it from the previous NavigationView first,
+        // otherwise a second render (sign-in fires several) throws "already the child of another element".
+        if (_nav is not null) _nav.Content = null;
         _root.Children.Clear();
         _view?.Leave();
         _view = null;
