@@ -78,7 +78,7 @@ public sealed class PlayerView : ViewBase
                 ? U.Button(_useDownload ? "Play on YouTube" : "Play download", () => { _useDownload = !_useDownload; Leave(); Render(); })
                 : U.Button("Download", () => _ = Download(), glyph: ""),
             U.Button("Open on YouTube", () => Platform.Shell.Open($"https://www.youtube.com/watch?v={p.YoutubeVideoId}"), glyph: ""),
-            U.Chunky("Full screen", () => SetFullScreen(true), Chunk.Secondary, glyph: "\uE740").With(b => ToolTipService.SetToolTip(b, "Full screen (double-click the video; Esc to leave)")));
+            U.Chunky("", () => SetFullScreen(true), Chunk.Secondary, glyph: "\uE740").With(b => { U.AutomationName(b, "Full screen"); } ).With(b => ToolTipService.SetToolTip(b, "Full screen (double-click the video; Esc to leave)")));
 
         var left = _left = U.V(14, header, _banner, player, controls);
         var pivot = new Pivot();
