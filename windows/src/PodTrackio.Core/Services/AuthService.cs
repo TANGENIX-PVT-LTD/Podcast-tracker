@@ -94,6 +94,30 @@ public sealed class AuthService(AppConfig config, ISecretStore secrets, HttpClie
 
     public void CancelSignIn() { IsSigningIn = false; Notify(); }
 
+    /// Email + password sign-in (Supabase password grant), for accounts created with an email address.
+    public async Task<bool> SignInWithPassword(string email, string password)
+    {
+        email = email.Trim();
+        if (email.Length == 0 || password.Length == 0) { AuthError = "Enter your email and password."; Notify(); return false; }
+        AuthError = null; IsSigningIn = true; Notify();
+        try
+        {
+            var body = new JsonObject { ["email"] = email, ["password"] = password }.ToJsonString();
+            var json = await PostToken("password", body).ConfigureAwait(false);
+            if (json is null)
+            {
+                if (AuthError is null or "Invalid login credentials") AuthError = "That email and password don't match. Check them and try again.";
+                return false;
+            }
+            AcceptTokens(json);
+            await FetchUser().ConfigureAwait(false);
+            return IsAuthenticated;
+        }
+        catch (HttpRequestException) { AuthError = "Couldn't reach PodTrackio. Check your internet connection."; return false; }
+        catch (TaskCanceledException) { AuthError = "Sign-in timed out. Try again."; return false; }
+        finally { IsSigningIn = false; Notify(); }
+    }
+
     /// Accepts "podtrackio://auth-callback#access_token=…", "…?code=…", or a bare fragment/query string.
     public async Task<bool> HandleCallback(string callback)
     {

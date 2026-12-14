@@ -6,9 +6,13 @@ using PodTrackio.Core.Models;
 
 namespace PodTrackio.App.Ui;
 
-/// <summary>Port of LoginView.swift: Google and Apple through Supabase OAuth in the system browser.</summary>
+/// <summary>Port of LoginView.swift: email + password, or Google and Apple through Supabase OAuth in the system browser.</summary>
 public sealed class LoginView : ViewBase
 {
+    // Kept across re-renders (the view rebuilds when sign-in state changes); the password is never stored.
+    private static string _email = "";
+    private static bool _passwordSignIn;
+
     protected override string Signature() => $"{S.Auth.IsSigningIn}|{S.Auth.AuthError}";
 
     protected override UIElement Build()
@@ -27,16 +31,31 @@ public sealed class LoginView : ViewBase
         }
         if (auth.IsSigningIn)
         {
-            panel.Children.Add(U.H(12, new ProgressRing { IsActive = true, Width = 20, Height = 20 }, U.Text("Connecting securely… finish signing in in your browser.")));
-            panel.Children.Add(U.Button("Cancel", auth.CancelSignIn));
+            panel.Children.Add(U.H(12, new ProgressRing { IsActive = true, Width = 20, Height = 20 },
+                U.Text(_passwordSignIn ? "Signing in…" : "Connecting securely… finish signing in in your browser.")));
+            if (!_passwordSignIn) panel.Children.Add(U.Button("Cancel", auth.CancelSignIn));
         }
         else
         {
-            panel.Children.Add(U.Button("Continue with Google", () => App.Current.BeginSignIn("google"), primary: true));
-            panel.Children.Add(U.Button("Continue with Apple", () => App.Current.BeginSignIn("apple")));
+            var email = new TextBox { Header = "Email", PlaceholderText = "you@company.com", Text = _email, InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } } };
+            email.TextChanged += (_, _) => _email = email.Text;
+            var password = new PasswordBox { Header = "Password", PlaceholderText = "Password" };
+            void Submit()
+            {
+                _passwordSignIn = true;
+                var pw = password.Password;
+                _ = auth.SignInWithPassword(_email, pw).ContinueWith(_ => _passwordSignIn = false);
+            }
+            password.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) Submit(); };
+            panel.Children.Add(email);
+            panel.Children.Add(password);
+            panel.Children.Add(U.Button("Sign in with email", Submit, primary: true));
+            panel.Children.Add(U.Caption("or"));
+            panel.Children.Add(U.Button("Continue with Google", () => { _passwordSignIn = false; App.Current.BeginSignIn("google"); }));
+            panel.Children.Add(U.Button("Continue with Apple", () => { _passwordSignIn = false; App.Current.BeginSignIn("apple"); }));
         }
         if (auth.AuthError is { } error) panel.Children.Add(U.Info(error, InfoBarSeverity.Error));
-        panel.Children.Add(U.Caption("Your browser opens to sign in, then returns you here."));
+        panel.Children.Add(U.Caption("Google and Apple open your browser to sign in, then return you here."));
         return Center(panel);
     }
 
