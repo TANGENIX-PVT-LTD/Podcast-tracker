@@ -61,36 +61,46 @@ jobs:
       - name: Test core library
         run: dotnet test tests/PodTrackio.Core.Tests -c Release --logger "console;verbosity=normal"
 
-      - name: Publish single-file PodTrackio.exe
-        run: dotnet publish src/PodTrackio.App -c Release -r win-x64 --self-contained -p:Platform=x64 -p:PublishSingleFile=true -o out
+      - name: Publish PodTrackio (app folder)
+        run: dotnet publish src/PodTrackio.App -c Release -r win-x64 --self-contained -p:Platform=x64 -p:PublishSingleFile=false -o out/app
 
       - name: Smoke test (launch the exe and keep it alive)
         run: |
           $env:PODTRACKIO_SMOKE = '1'
           $log = "$env:LOCALAPPDATA\PodTrackio\crash.log"
           Remove-Item $log -ErrorAction SilentlyContinue
-          $p = Start-Process out/PodTrackio.exe -PassThru
+          $p = Start-Process out/app/PodTrackio.exe -PassThru
           Start-Sleep -Seconds 25
           $alive = -not $p.HasExited
+          $p.Refresh()
+          "Main window handle: $($p.MainWindowHandle)  title: '$($p.MainWindowTitle)'"
           "Alive after 25s: $alive  (exit code: $(if ($p.HasExited) { $p.ExitCode } else { 'n/a' }))"
           if (Test-Path $log) { "---- crash.log ----"; Get-Content $log }
           Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue |
             Select-Object -First 5 | ForEach-Object { "---- event $($_.ProviderName) ----"; $_.Message }
           if ($alive) { Stop-Process -Id $p.Id -Force } else { throw "PodTrackio.exe exited during startup" }
+          if (Test-Path $log) { throw "PodTrackio logged an error during startup (see crash.log above)" }
+          if ($p.MainWindowHandle -eq 0) { throw "PodTrackio did not open a window" }
 
-      - name: Check the artifact
+      - name: Build the installer
         run: |
-          $exe = Get-Item out/PodTrackio.exe
-          "PodTrackio.exe: {0:N1} MB" -f ($exe.Length / 1MB)
-          Get-ChildItem out | Format-Table Name, Length
-          (Get-FileHash $exe -Algorithm SHA256).Hash | Out-File out/PodTrackio.exe.sha256 -Encoding ascii
+          $env:PODTRACKIO_VERSION = (Select-Xml -Path src/PodTrackio.App/PodTrackio.App.csproj -XPath '//Version').Node.InnerText
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          & $iscc installer/PodTrackio.iss
+          if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
 
+      - name: Check the installer
+        run: |
+          $exe = Get-Item out/PodTrackio-Setup.exe
+          "PodTrackio-Setup.exe: {0:N1} MB" -f ($exe.Length / 1MB)
+          (Get-FileHash $exe -Algorithm SHA256).Hash | Out-File out/PodTrackio-Setup.exe.sha256 -Encoding ascii
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: PodTrackio-win-x64
           path: |
-            windows/out/PodTrackio.exe
-            windows/out/PodTrackio.exe.sha256
+            windows/out/PodTrackio-Setup.exe
+            windows/out/PodTrackio-Setup.exe.sha256
           if-no-files-found: error
 
   draft-release:
@@ -114,9 +124,11 @@ jobs:
           set -euo pipefail
           notes="Unsigned build of PodTrackio for Windows from ${GITHUB_SHA::7}. Draft: not yet launched on real Windows hardware."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" artifact/PodTrackio.exe artifact/PodTrackio.exe.sha256 --clobber
+            gh release delete-asset "$TAG" PodTrackio.exe -y || true
+            gh release delete-asset "$TAG" PodTrackio.exe.sha256 -y || true
+            gh release upload "$TAG" artifact/PodTrackio-Setup.exe artifact/PodTrackio-Setup.exe.sha256 --clobber
             gh release edit "$TAG" --draft --notes "$notes"
           else
-            gh release create "$TAG" artifact/PodTrackio.exe artifact/PodTrackio.exe.sha256 --draft \
+            gh release create "$TAG" artifact/PodTrackio-Setup.exe artifact/PodTrackio-Setup.exe.sha256 --draft \
               --target "$GITHUB_SHA" --title "PodTrackio for Windows 3.0.1 (draft)" --notes "$notes"
           fi
