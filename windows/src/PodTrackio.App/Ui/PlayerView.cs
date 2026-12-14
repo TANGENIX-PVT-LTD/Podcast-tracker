@@ -69,6 +69,9 @@ public sealed class PlayerView : ViewBase
         title.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(title, 1); header.Children.Add(title);
         Grid.SetColumn(_chip, 2); _chip.VerticalAlignment = VerticalAlignment.Center; header.Children.Add(_chip);
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var fullScreen = U.Chunky("", () => SetFullScreen(true), Chunk.Secondary, glyph: "\uE740").With(b => { U.AutomationName(b, "Full screen"); } ).With(b => ToolTipService.SetToolTip(b, "Full screen (double-click the video; Esc to leave)"));
+        Grid.SetColumn(fullScreen, 3); header.Children.Add(fullScreen);
 
         _fullScreen = false;
         var player = _player = new Border { CornerRadius = new CornerRadius(18), Height = 460, Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black), Child = PlayerSurface() };
@@ -77,8 +80,7 @@ public sealed class PlayerView : ViewBase
             S.Media.PlayablePath(p.YoutubeVideoId) is not null
                 ? U.Button(_useDownload ? "Play on YouTube" : "Play download", () => { _useDownload = !_useDownload; Leave(); Render(); })
                 : U.Button("Download", () => _ = Download(), glyph: ""),
-            U.Button("Open on YouTube", () => Platform.Shell.Open($"https://www.youtube.com/watch?v={p.YoutubeVideoId}"), glyph: ""),
-            U.Chunky("", () => SetFullScreen(true), Chunk.Secondary, glyph: "\uE740").With(b => { U.AutomationName(b, "Full screen"); } ).With(b => ToolTipService.SetToolTip(b, "Full screen (double-click the video; Esc to leave)")));
+            U.Button("Open on YouTube", () => Platform.Shell.Open($"https://www.youtube.com/watch?v={p.YoutubeVideoId}"), glyph: ""));
 
         var left = _left = U.V(14, header, _banner, player, controls);
         var pivot = new Pivot();
