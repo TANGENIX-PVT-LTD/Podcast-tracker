@@ -94,6 +94,14 @@ public sealed class AuthService(AppConfig config, ISecretStore secrets, HttpClie
 
     public void CancelSignIn() { IsSigningIn = false; Notify(); }
 
+    /// Screenshot preview only (PODTRACKIO_PREVIEW): a signed-in look with a placeholder token that is
+    /// never stored and never accepted by the server. Not reachable from any UI.
+    public void UsePreviewSession(string email, string displayName)
+    {
+        AccessToken = "preview"; RefreshToken = null; UserId = Guid.Parse("00000000-0000-4000-8000-000000000001");
+        Email = email; DisplayName = displayName; IsSigningIn = false; AuthError = null;
+    }
+
     /// Email + password sign-in (Supabase password grant), for accounts created with an email address.
     public async Task<bool> SignInWithPassword(string email, string password)
     {

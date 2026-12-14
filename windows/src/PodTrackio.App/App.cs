@@ -25,7 +25,7 @@ public sealed partial class App : Application
     private bool _quitting;
 
     public static new App Current => (App)Application.Current;
-    public AppConfig Config { get; } = AppConfig.Load();
+    public AppConfig Config { get; } = Preview.Folder is null ? AppConfig.Load() : Preview.Config();
     public AppState State { get; private set; } = null!;
     public BrainService Brain { get; private set; } = null!;
     public MainWindow Window { get; private set; } = null!;
@@ -45,14 +45,30 @@ public sealed partial class App : Application
     {
         Dispatcher = DispatcherQueue.GetForCurrentThread();
 
-        var secrets = new CredentialStore();
-        var store = new LocalStore();
+        var preview = Preview.Folder is not null;
+        ISecretStore secrets = preview ? new MemorySecretStore() : new CredentialStore();
+        var store = preview ? Preview.Store() : new LocalStore();
         var auth = new AuthService(Config, secrets);
         var cloud = new SupabaseClient(Config, auth);
         var tools = new MediaTools(Path.Combine(AppContext.BaseDirectory, "Tools", "yt-dlp.exe"), null);
         State = new AppState(store, auth, cloud, new MediaStore(store, tools), new PlaylistImporter(tools), secrets);
         Brain = new BrainService(store, secrets);
         _reminders = new ReminderScheduler(State);
+
+        if (preview)
+        {
+            // Screenshot mode: no protocol, toasts, tray, timers or network; render each screen and exit.
+            State.Load();
+            AppTheme.Find(State.Preferences.Theme).ApplyAccent(Resources);
+            Window = new MainWindow(this);
+            Window.ShowAndActivate();
+            try { await Preview.Run(this); }
+            catch (Exception e) { Program.Crash(e); }
+            _quitting = true;
+            Window.Close();
+            Exit();
+            return;
+        }
 
         Shell.RegisterProtocol();
         Toasts.Register(argument => Run(() => { Window.ShowAndActivate(); if (argument.Contains("resume")) ResumeLearning(); }));

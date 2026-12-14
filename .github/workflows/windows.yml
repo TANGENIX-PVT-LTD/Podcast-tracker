@@ -82,6 +82,26 @@ jobs:
           if (Test-Path $log) { throw "PodTrackio logged an error during startup (see crash.log above)" }
           if ($p.MainWindowHandle -eq 0) { throw "PodTrackio did not open a window" }
 
+      - name: Screenshots (preview mode with sample data, offline)
+        run: |
+          $env:PODTRACKIO_SMOKE = '1'
+          $shots = Join-Path $pwd 'out/screenshots'
+          $env:PODTRACKIO_PREVIEW = $shots
+          $log = "$env:LOCALAPPDATA\PodTrackio\crash.log"
+          Remove-Item $log -ErrorAction SilentlyContinue
+          $p = Start-Process out/app/PodTrackio.exe -PassThru
+          if (-not $p.WaitForExit(180000)) { Stop-Process -Id $p.Id -Force; throw "preview did not finish in 3 minutes" }
+          if (Test-Path $shots) { Get-ChildItem $shots | Format-Table Name, Length }
+          if (Test-Path $log) { "---- crash.log ----"; Get-Content $log; throw "preview logged an error (see crash.log above)" }
+          if (-not (Test-Path (Join-Path $shots 'done.txt'))) { throw "screenshots incomplete" }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: PodTrackio-screenshots
+          path: windows/out/screenshots/*.png
+          if-no-files-found: warn
+
       - name: Build the installer
         run: |
           $env:PODTRACKIO_VERSION = (Select-Xml -Path src/PodTrackio.App/PodTrackio.App.csproj -XPath '//Version').Node.InnerText

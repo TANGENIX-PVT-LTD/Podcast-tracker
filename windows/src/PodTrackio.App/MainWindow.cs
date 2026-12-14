@@ -1,7 +1,9 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using PodTrackio.App.Ui;
 using PodTrackio.Core;
 using PodTrackio.Core.Models;
@@ -15,12 +17,15 @@ public sealed class MainWindow
     private readonly App _app;
     private readonly Window _window = new() { Title = "PodTrackio" };
     private readonly Grid _root = new();
+    private readonly Grid _titleBar = new() { Height = 44 };
+    private readonly Grid _body = new();
     private readonly Grid _detail = new();
     private readonly DispatcherQueueTimer _refresh;
     private NavigationView? _nav;
-    private TextBlock? _streak, _session;
+    private ContentControl? _badge, _footer;
     private ViewBase? _view;
     private string _section = "today";
+    private string? _chromeSignature;
     private bool _dirty, _rendered;
 
     public event Action<Action>? Closing;
@@ -30,8 +35,16 @@ public sealed class MainWindow
     public MainWindow(App app)
     {
         _app = app;
+        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        BuildTitleBar();
+        Grid.SetRow(_body, 1);
+        _root.Children.Add(_titleBar);
+        _root.Children.Add(_body);
         _window.Content = _root;
         _window.SystemBackdrop = new MicaBackdrop();
+        _window.ExtendsContentIntoTitleBar = true;
+        _window.SetTitleBar(_titleBar);
         _window.AppWindow.Resize(new SizeInt32(1320, 860));
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "PodTrackio.ico");
         if (File.Exists(icon)) _window.AppWindow.SetIcon(icon);
@@ -55,6 +68,8 @@ public sealed class MainWindow
     }
 
     public XamlRoot? XamlRoot => _root.XamlRoot;
+    public UIElement RootElement => _root;
+    public string Section => _section;
 
     public void ShowAndActivate()
     {
@@ -65,13 +80,58 @@ public sealed class MainWindow
     public void Hide() => _window.AppWindow.Hide();
     public void Close() => _window.Close();
 
+    /// The Mica title bar: app icon and name, drawn in the window's own content.
+    private void BuildTitleBar()
+    {
+        var logo = Path.Combine(AppContext.BaseDirectory, "Assets", "logo.png");
+        var row = U.H(10,
+            File.Exists(logo) ? new Image { Source = new BitmapImage(new Uri(logo)), Width = 18, Height = 18 } : null,
+            new TextBlock { Text = "PodTrackio", FontSize = 12, FontFamily = U.Body, VerticalAlignment = VerticalAlignment.Center });
+        row.Margin = new Thickness(16, 0, 0, 0);
+        row.VerticalAlignment = VerticalAlignment.Center;
+        _titleBar.Children.Add(row);
+    }
+
     public void ApplyTheme()
     {
         var theme = AppTheme.Find(State.Preferences.Theme);
-        _root.RequestedTheme = theme.Appearance;
-        _root.Background = theme.Backdrop ?? new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        U.Tint = new SolidColorBrush(theme.Tint);
+        U.Dark = theme.Appearance == ElementTheme.Dark
+                 || (theme.Appearance == ElementTheme.Default && Application.Current.RequestedTheme == ApplicationTheme.Dark);
+        U.TintColor = theme.Tint;
+        _root.RequestedTheme = U.Dark ? ElementTheme.Dark : ElementTheme.Light;
+        _root.Background = theme.Id != "system" ? theme.Backdrop
+            // Screenshots cannot capture Mica, so preview renders paint its neutral tone instead.
+            : Preview.Folder is not null ? new SolidColorBrush(U.Dark ? Windows.UI.Color.FromArgb(255, 0x20, 0x20, 0x20) : Windows.UI.Color.FromArgb(255, 0xF3, 0xF3, 0xF3))
+            : new SolidColorBrush(Colors.Transparent);
+        var bar = _window.AppWindow.TitleBar;
+        bar.ButtonBackgroundColor = Colors.Transparent;
+        bar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        bar.ButtonForegroundColor = U.Dark ? Colors.White : Colors.Black;
+        bar.ButtonHoverBackgroundColor = U.Dark ? Windows.UI.Color.FromArgb(24, 255, 255, 255) : Windows.UI.Color.FromArgb(20, 0, 0, 0);
         if (_rendered) Render();
+    }
+
+    /// The detail backdrop: ThemeBackdrop's soft tinted glow in the top corner.
+    private Grid Backdrop(UIElement content)
+    {
+        var theme = AppTheme.Find(State.Preferences.Theme);
+        var grid = new Grid();
+        var glow = new Microsoft.UI.Xaml.Shapes.Ellipse
+        {
+            Width = 620, Height = 620, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, -300, -220, 0), IsHitTestVisible = false,
+            Fill = new RadialGradientBrush
+            {
+                GradientStops =
+                {
+                    new GradientStop { Color = Play.WithAlpha(theme.Tint, theme.Id == "system" ? 0.10 : 0.22), Offset = 0 },
+                    new GradientStop { Color = Play.WithAlpha(theme.Tint, 0), Offset = 1 },
+                },
+            },
+        };
+        grid.Children.Add(glow);
+        grid.Children.Add(content);
+        return grid;
     }
 
     /// Rebuilds the shell: Login when signed out, otherwise the sidebar and current section.
@@ -80,10 +140,12 @@ public sealed class MainWindow
         _rendered = true;
         // _detail is reused across renders: detach it from the previous NavigationView first,
         // otherwise a second render (sign-in fires several) throws "already the child of another element".
+        if (_nav?.Content is Grid host) host.Children.Clear();
         if (_nav is not null) _nav.Content = null;
-        _root.Children.Clear();
+        _body.Children.Clear();
         _view?.Leave();
         _view = null;
+        _chromeSignature = null;
         if (!State.Auth.IsAuthenticated)
         {
             _nav = null;
@@ -93,53 +155,80 @@ public sealed class MainWindow
         _nav = new NavigationView
         {
             PaneDisplayMode = NavigationViewPaneDisplayMode.Left, IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
-            IsSettingsVisible = true, OpenPaneLength = 240, PaneTitle = "PodTrackio",
+            IsPaneToggleButtonVisible = false, IsSettingsVisible = true, OpenPaneLength = 264, IsTitleBarAutoPaddingEnabled = false,
         };
         foreach (var (tag, title, glyph) in Sections())
-            _nav.MenuItems.Add(new NavigationViewItem { Content = title, Tag = tag, Icon = new FontIcon { Glyph = glyph } });
-        _streak = U.Text("", 13, true);
-        _session = U.Caption("");
-        _nav.PaneHeader = new Border { Padding = new Thickness(16, 4, 16, 8), Child = _streak };
-        _nav.PaneFooter = new Border { Padding = new Thickness(16, 8, 16, 12), Child = _session };
-        _nav.Content = _detail;
+            _nav.MenuItems.Add(Item(tag, title, glyph));
+        _badge = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        _footer = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        _nav.PaneHeader = new Border
+        {
+            Padding = new Thickness(14, 2, 14, 12),
+            Child = U.V(12, _badge, U.Chunky("Add episode", () => _ = ShowAddEpisode(), Chunk.Primary, glyph: "\uE710", fullWidth: true)),
+        };
+        _nav.PaneFooter = new Border { Padding = new Thickness(12, 4, 12, 8), Child = _footer };
+        _nav.Content = Backdrop(_detail);
         _nav.SelectionChanged += (_, e) =>
         {
             if (e.IsSettingsSelected) Navigate("settings", select: false);
             else if (e.SelectedItem is NavigationViewItem { Tag: string tag }) Navigate(tag, select: false);
         };
-        _root.Children.Add(_nav);
+        _body.Children.Add(_nav);
         Navigate(_section);
         RefreshChrome();
     }
 
+    private static NavigationViewItem Item(string tag, string title, string glyph) => new()
+    {
+        Content = new TextBlock { Text = title, FontFamily = U.Display, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = 14 },
+        Tag = tag, Icon = new FontIcon { Glyph = glyph },
+    };
+
     private IEnumerable<(string Tag, string Title, string Glyph)> Sections()
     {
-        yield return ("today", "Today", "");
-        yield return ("library", "Library", "");
-        yield return ("progress", "Progress", "");
-        yield return ("brain", "Brain", "");
-        if (State.Manager is not null) yield return ("team", "Team", "");
+        yield return ("today", "Today", "\uE706");
+        yield return ("library", "Library", "\uE8F1");
+        yield return ("progress", "Progress", "\uE9D2");
+        yield return ("brain", "Brain", "\uEA80");
+        if (State.Manager is not null) yield return ("team", "Team", "\uE716");
     }
 
+    /// The sidebar's live parts: StreakBadge on top, the active session card at the bottom.
     private void RefreshChrome()
     {
         if (_nav is null) return;
         if (State.Manager is not null && _nav.MenuItems.OfType<NavigationViewItem>().All(i => (string)i.Tag != "team"))
-            _nav.MenuItems.Add(new NavigationViewItem { Content = "Team", Tag = "team", Icon = new FontIcon { Glyph = "" } });
+            _nav.MenuItems.Add(Item("team", "Team", "\uE716"));
         var streak = State.StreakStatus;
-        if (_streak is not null) _streak.Text = $"🔥 {streak.Count}-day streak · ❄ {streak.Freezes}";
-        if (_session is not null)
+        var signature = string.Join("|", streak.Count, State.StreakProtectedToday, State.HabitLoop.Gems, State.Stats.TotalXP, State.SummaryStatus,
+            State.SummaryInFlightFor, State.IsTracking, (int)State.CurrentSessionSeconds, State.SelectedPodcast?.Id, State.ActiveCommitment?.Id, State.SyncMessage);
+        if (signature == _chromeSignature) return;
+        _chromeSignature = signature;
+        if (_badge is not null)
         {
-            var parts = new List<string>();
-            if (State.SummaryInFlightFor is not null && State.SummaryStatus.Length > 0) parts.Add(State.SummaryStatus);
-            if (State.IsTracking && State.SelectedPodcast is { } p)
-            {
-                var commitment = State.ActiveCommitment;
-                parts.Add($"Learning now · {U.Clock(State.CurrentSessionSeconds)}" + (commitment is null ? "" : $" · {Math.Ceiling(commitment.RemainingSeconds / 60)} min left") + $"\n{p.Title}");
-            }
-            if (State.SyncMessage is { } sync) parts.Add(sync);
-            _session.Text = string.Join("\n\n", parts);
+            var lit = streak.Count > 0;
+            _badge.Content = U.H(14,
+                U.H(4, U.Flame(22, lit), U.Strong($"{streak.Count}", 16, lit ? Play.Flame : Play.Ash, wrap: false)),
+                U.Pill(U.Gem(15), $"{State.HabitLoop.Gems}", Play.Gem),
+                U.Pill(U.Icon("\uE945", 14, Play.GoldLip), $"{State.Stats.TotalXP}", Play.GoldLip));
+            U.AutomationName((DependencyObject)_badge.Content, $"{streak.Count}-day streak, {State.HabitLoop.Gems} gems, {State.Stats.TotalXP} XP");
         }
+        if (_footer is null) return;
+        var footer = U.V(10);
+        if (State.SummaryInFlightFor is not null && State.SummaryStatus.Length > 0)
+            footer.Children.Add(U.H(8, U.Icon("\uE8EA", 13, U.SecondaryText), U.Caption(State.SummaryStatus)));
+        if (State.IsTracking && State.SelectedPodcast is { } p)
+        {
+            var commitment = State.ActiveCommitment;
+            footer.Children.Add(U.Card(U.V(6,
+                U.Caption("Learning now"),
+                U.Text(p.Title, 13, true).With(t => t.MaxLines = 2),
+                U.Row(U.Strong(U.Clock(State.CurrentSessionSeconds), 15, wrap: false),
+                    commitment is null ? U.H(4, U.Icon("\uE768", 11, U.SecondaryText), U.Caption("Playing")) : U.Caption($"{Math.Ceiling(commitment.RemainingSeconds / 60)} min left"))),
+                padding: 12, radius: 16));
+        }
+        if (State.SyncMessage is { } sync) footer.Children.Add(U.Caption(sync));
+        _footer.Content = footer;
     }
 
     public void Navigate(string section, bool select = true)
@@ -181,7 +270,7 @@ public sealed class MainWindow
         _view?.Leave();
         _view = view;
         view.Render();
-        if (_nav is null) { _root.Children.Clear(); _root.Children.Add(view); }
+        if (_nav is null) { _body.Children.Clear(); _body.Children.Add(view); }
         else { _detail.Children.Clear(); _detail.Children.Add(view); }
     }
 
@@ -194,7 +283,7 @@ public sealed class MainWindow
         var category = new ComboBox { Header = "Category", ItemsSource = State.Categories.Select(c => c.Name).ToList(), SelectedIndex = 0, MinWidth = 240 };
         var dialog = new ContentDialog
         {
-            XamlRoot = XamlRoot, Title = "Add Episode", PrimaryButtonText = "Add", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot, RequestedTheme = U.Dark ? ElementTheme.Dark : ElementTheme.Light, Title = "Add Episode", PrimaryButtonText = "Add", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary,
             Content = U.V(12, url, title, category, U.Caption("Playlist links import every available episode into a collection.")),
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;

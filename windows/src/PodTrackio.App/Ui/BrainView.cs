@@ -49,7 +49,7 @@ public sealed class BrainView : ViewBase
         else canvas = U.Info("The Brain canvas files are missing from this build.", InfoBarSeverity.Error);
 
         var canvasCard = new Grid { MinHeight = 520 };
-        canvasCard.Children.Add(new Border { CornerRadius = new CornerRadius(16), Child = canvas });
+        canvasCard.Children.Add(U.Card(canvas, 0, 18));
         _selection.VerticalAlignment = VerticalAlignment.Bottom;
         _selection.Margin = new Thickness(16);
         canvasCard.Children.Add(_selection);
@@ -64,7 +64,7 @@ public sealed class BrainView : ViewBase
         Grid.SetRow(composer, 1);
         chat.Children.Add(composer);
 
-        var layout = U.Columns(U.V(12, U.H(12, U.Title("Brain"), _count), canvasCard), U.Card(chat, 14), 440);
+        var layout = U.Columns(U.V(12, U.V(4, U.Title("Brain"), _count), canvasCard), U.Card(chat, 14, 20), 440);
         return new Border { Padding = new Thickness(24), Child = layout };
     }
 
@@ -173,7 +173,7 @@ public sealed class BrainView : ViewBase
             {
                 Padding = new Thickness(12), CornerRadius = new CornerRadius(12),
                 HorizontalAlignment = mine ? HorizontalAlignment.Right : HorizontalAlignment.Stretch,
-                Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[mine ? "AccentFillColorTertiaryBrush" : "SubtleFillColorSecondaryBrush"],
+                Background = mine ? U.Tint : U.Solid(U.TrackColor), RequestedTheme = mine ? ElementTheme.Dark : ElementTheme.Default,
                 Child = body,
             });
         }

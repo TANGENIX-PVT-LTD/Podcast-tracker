@@ -23,7 +23,7 @@ public sealed class PlayerView : ViewBase
     private MediaPlayerElement? _media;
     private bool _useDownload;
     private bool _seeked;
-    private readonly TextBlock _chip = U.Caption("");
+    private readonly TextBlock _chip = U.Strong("", 13, Play.FlameDeep, wrap: false);
     private readonly ContentControl _summaryHost = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly StackPanel _chatList = new() { Spacing = 10 };
     private readonly ContentControl _banner = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
@@ -60,14 +60,15 @@ public sealed class PlayerView : ViewBase
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(U.Button("Back", W.ClosePlayer, glyph: ""));
-        var title = U.Text(p.Title, 20, true, wrap: false);
+        header.Children.Add(U.Chunky("Back", W.ClosePlayer, Chunk.Secondary, glyph: ""));
+        var title = U.Strong(p.Title, 22, wrap: false, maxLines: 1);
+        title.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(title, 1); header.Children.Add(title);
         Grid.SetColumn(_chip, 2); _chip.VerticalAlignment = VerticalAlignment.Center; header.Children.Add(_chip);
 
-        var player = new Border { CornerRadius = new CornerRadius(14), Height = 460, Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black), Child = PlayerSurface() };
+        var player = new Border { CornerRadius = new CornerRadius(18), Height = 460, Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black), Child = PlayerSurface() };
         var controls = U.H(10,
-            p.IsCompleted ? U.Caption("Completed") : U.Button("Mark as completed", () => S.MarkCompleted(Current), glyph: ""),
+            p.IsCompleted ? U.H(6, U.Icon("\uE73E", 14, Play.Success), U.Strong("Completed", 14, Play.SuccessLip)) : U.Chunky("Mark as completed", () => S.MarkCompleted(Current), Chunk.Success, glyph: "\uE73E"),
             S.Media.PlayablePath(p.YoutubeVideoId) is not null
                 ? U.Button(_useDownload ? "Play on YouTube" : "Play download", () => { _useDownload = !_useDownload; Leave(); Render(); })
                 : U.Button("Download", () => _ = Download(), glyph: ""),
@@ -79,7 +80,7 @@ public sealed class PlayerView : ViewBase
         pivot.Items.Add(new PivotItem { Header = "Notes", Content = _notes });
         pivot.Items.Add(new PivotItem { Header = "Chat", Content = ChatPanel() });
         RenderSummary(); RenderChat(); RenderBanner(); UpdateChip();
-        var grid = U.Columns(left, U.Card(pivot, 12), 420);
+        var grid = U.Columns(left, U.Card(pivot, 12, 20), 420);
         return new Border { Padding = new Thickness(24), Child = grid };
     }
 
@@ -356,16 +357,11 @@ public sealed class PlayerView : ViewBase
             {
                 Padding = new Thickness(12), CornerRadius = new CornerRadius(12), MaxWidth = 360,
                 HorizontalAlignment = mine ? HorizontalAlignment.Right : HorizontalAlignment.Left,
-                Background = mine ? U.Tint : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+                Background = mine ? U.Tint : U.Solid(U.TrackColor),
                 Child = new TextBlock { Text = m.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = mine ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White) : null },
             });
         }
         if (_asking) _chatList.Children.Add(U.H(8, new ProgressRing { IsActive = true, Width = 16, Height = 16 }, U.Caption("Waiting for your Mac…")));
         if (_chatError is { } error) _chatList.Children.Add(U.Info(error, InfoBarSeverity.Warning));
     }
-}
-
-internal static class FluentExtensions
-{
-    public static T With<T>(this T value, Action<T> configure) { configure(value); return value; }
 }
