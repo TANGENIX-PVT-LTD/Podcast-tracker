@@ -68,6 +68,20 @@ public sealed class MainWindow
     }
 
     public XamlRoot? XamlRoot => _root.XamlRoot;
+    public bool IsFullScreen { get; private set; }
+    internal ViewBase? CurrentView => _view;
+
+    /// Video full screen: the window takes the whole display (FullScreen presenter) and the title bar
+    /// and sidebar step aside so the player can fill it. The player view moves its surface itself.
+    public void SetFullScreen(bool on)
+    {
+        if (IsFullScreen == on) return;
+        IsFullScreen = on;
+        try { _window.AppWindow.SetPresenter(on ? Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen : Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped); }
+        catch (Exception e) when (e is not OutOfMemoryException) { System.Diagnostics.Debug.WriteLine(e); }
+        _titleBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        if (_nav is not null) _nav.IsPaneVisible = !on;
+    }
     public UIElement RootElement => _root;
     public string Section => _section;
 
@@ -267,6 +281,7 @@ public sealed class MainWindow
 
     private void Show(ViewBase view)
     {
+        SetFullScreen(false);
         _view?.Leave();
         _view = view;
         view.Render();

@@ -120,6 +120,14 @@ internal static class Preview
             show();
             await Capture(window, Path.Combine(folder, file));
         }
+        // Full screen in and out (window presenter, sidebar and title bar hidden, surface moved).
+        if (window.CurrentView is PlayerView player)
+        {
+            player.SetFullScreen(true);
+            await Capture(window, Path.Combine(folder, "08b-player-fullscreen.png"));
+            player.SetFullScreen(false);
+            await Capture(window, Path.Combine(folder, "08c-player-restored.png"));
+        }
         window.ClosePlayer();
         window.Navigate("today");
         await Capture(window, Path.Combine(folder, "09-today-1024.png"), 1024, 768);

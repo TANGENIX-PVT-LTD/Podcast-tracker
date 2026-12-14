@@ -21,6 +21,10 @@ public sealed class PlayerView : ViewBase
     private readonly DispatcherQueueTimer _notesTimer;
     private WebView2? _web;
     private MediaPlayerElement? _media;
+    private Border? _player;
+    private StackPanel? _left;
+    private UIElement? _normal;
+    private bool _fullScreen;
     private bool _useDownload;
     private bool _seeked;
     private readonly TextBlock _chip = U.Strong("", 13, Play.FlameDeep, wrap: false);
@@ -66,15 +70,17 @@ public sealed class PlayerView : ViewBase
         Grid.SetColumn(title, 1); header.Children.Add(title);
         Grid.SetColumn(_chip, 2); _chip.VerticalAlignment = VerticalAlignment.Center; header.Children.Add(_chip);
 
-        var player = new Border { CornerRadius = new CornerRadius(18), Height = 460, Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black), Child = PlayerSurface() };
+        _fullScreen = false;
+        var player = _player = new Border { CornerRadius = new CornerRadius(18), Height = 460, Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black), Child = PlayerSurface() };
         var controls = U.H(10,
             p.IsCompleted ? U.H(6, U.Icon("\uE73E", 14, Play.Success), U.Strong("Completed", 14, Play.SuccessLip)) : U.Chunky("Mark as completed", () => S.MarkCompleted(Current), Chunk.Success, glyph: "\uE73E"),
             S.Media.PlayablePath(p.YoutubeVideoId) is not null
                 ? U.Button(_useDownload ? "Play on YouTube" : "Play download", () => { _useDownload = !_useDownload; Leave(); Render(); })
                 : U.Button("Download", () => _ = Download(), glyph: ""),
-            U.Button("Open on YouTube", () => Platform.Shell.Open($"https://www.youtube.com/watch?v={p.YoutubeVideoId}"), glyph: ""));
+            U.Button("Open on YouTube", () => Platform.Shell.Open($"https://www.youtube.com/watch?v={p.YoutubeVideoId}"), glyph: ""),
+            U.Chunky("Full screen", () => SetFullScreen(true), Chunk.Secondary, glyph: "\uE740").With(b => ToolTipService.SetToolTip(b, "Full screen (double-click the video; Esc to leave)")));
 
-        var left = U.V(14, header, _banner, player, controls);
+        var left = _left = U.V(14, header, _banner, player, controls);
         var pivot = new Pivot();
         pivot.Items.Add(new PivotItem { Header = "Summary", Content = new ScrollViewer { Content = _summaryHost } });
         pivot.Items.Add(new PivotItem { Header = "Notes", Content = _notes });
@@ -92,6 +98,47 @@ public sealed class PlayerView : ViewBase
         if (BannerSignature() != _bannerSignature) RenderBanner();
     }
 
+    /// Moves the player surface into a full-window layer (and back), with the window in full screen.
+    public void SetFullScreen(bool on, bool fromWeb = false)
+    {
+        if (on == _fullScreen || _player is null || _left is null) return;
+        _fullScreen = on;
+        if (on)
+        {
+            _normal = Content;
+            U.Detach(_player);
+            _player.Height = double.NaN;
+            _player.CornerRadius = new CornerRadius(0);
+            var layer = new Grid { Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Black) };
+            layer.Children.Add(_player);
+            // YouTube's own full screen brings its own exit control; ours needs a visible way back.
+            if (!fromWeb)
+                layer.Children.Add(U.Chunky("", () => SetFullScreen(false), Chunk.Secondary, glyph: "\uE73F").With(b =>
+                {
+                    b.HorizontalAlignment = HorizontalAlignment.Right; b.VerticalAlignment = VerticalAlignment.Top; b.Margin = new Thickness(16);
+                    U.AutomationName(b, "Exit full screen"); ToolTipService.SetToolTip(b, "Exit full screen (Esc)");
+                }));
+            var escape = new Microsoft.UI.Xaml.Input.KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape };
+            escape.Invoked += (_, e) => { e.Handled = true; SetFullScreen(false); };
+            layer.KeyboardAccelerators.Add(escape);
+            layer.PreviewKeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Escape) { e.Handled = true; SetFullScreen(false); } };
+            Content = layer;
+            W.SetFullScreen(true);
+            (_media as Control)?.Focus(FocusState.Programmatic);
+        }
+        else
+        {
+            if (!fromWeb && _web?.CoreWebView2 is { ContainsFullScreenElement: true } core)
+                _ = core.ExecuteScriptAsync("document.fullscreenElement && document.exitFullscreen()");
+            U.Detach(_player);
+            _player.Height = 460;
+            _player.CornerRadius = new CornerRadius(18);
+            _left.Children.Insert(Math.Min(2, _left.Children.Count), _player);
+            Content = _normal;
+            W.SetFullScreen(false);
+        }
+    }
+
     private void UpdateChip()
     {
         var goal = S.HabitSettings.CurrentDailyGoalMinutes;
@@ -106,6 +153,15 @@ public sealed class PlayerView : ViewBase
         if (_useDownload && S.Media.PlayablePath(p.YoutubeVideoId) is { } path)
         {
             _media = new MediaPlayerElement { AreTransportControlsEnabled = true, Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform };
+            // IsFullWindow alone only covers the window's content; the button and double-click take the
+            // whole display through the window's FullScreen presenter instead.
+            _media.RegisterPropertyChangedCallback(MediaPlayerElement.IsFullWindowProperty, (sender, _) =>
+            {
+                if (sender is not MediaPlayerElement { IsFullWindow: true } element) return;
+                element.IsFullWindow = false;
+                SetFullScreen(!_fullScreen);
+            });
+            _media.DoubleTapped += (_, e) => { e.Handled = true; SetFullScreen(!_fullScreen); };
             var player = new MediaPlayer { Source = MediaSource.CreateFromUri(new Uri(path)) };
             _media.SetMediaPlayer(player);
             var dispatcher = App.Current.Dispatcher;
@@ -143,6 +199,8 @@ public sealed class PlayerView : ViewBase
             web.CoreWebView2.SetVirtualHostNameToFolderMapping(Host, folder, CoreWebView2HostResourceAccessKind.Allow);
             web.CoreWebView2.Settings.AreDevToolsEnabled = false;
             web.CoreWebView2.WebMessageReceived += (_, e) => OnPlayerMessage(e.WebMessageAsJson);
+            // Without this handler WebView2 only fills its own control when YouTube asks for full screen.
+            web.CoreWebView2.ContainsFullScreenElementChanged += (core, _) => SetFullScreen(core.ContainsFullScreenElement, fromWeb: true);
             var start = double.IsFinite(p.LastPlaybackPosition) ? (int)Math.Clamp(p.LastPlaybackPosition, 0, 604_800) : 0;
             web.CoreWebView2.Navigate($"https://{Host}/player.html?v={Uri.EscapeDataString(p.YoutubeVideoId)}&t={start}");
         }
@@ -187,7 +245,7 @@ public sealed class PlayerView : ViewBase
             post('playStateChange',player.getPlayerState()===1?'playing':'paused');}}
         function onYouTubeIframeAPIReady(){if(!/^[A-Za-z0-9_-]{11}$/.test(videoID)){post('playerError','invalid');return;}
             player=new YT.Player('player',{videoId:videoID,width:'100%',height:'100%',
-            playerVars:{start:Math.min(604800,Math.max(0,start)),playsinline:1,origin:location.origin+'/',rel:0},events:{
+            playerVars:{start:Math.min(604800,Math.max(0,start)),playsinline:1,fs:1,origin:location.origin+'/',rel:0},events:{
             onReady:function(){post('playerReady','ready');if(wantPlay)player.playVideo();report();},
             onStateChange:report,onError:function(e){post('playerError',String(e.data));}}});}
         setInterval(report,1000);
@@ -209,6 +267,7 @@ public sealed class PlayerView : ViewBase
 
     public override void Leave()
     {
+        if (_fullScreen) SetFullScreen(false);
         SaveNotes();
         if (S.IsTracking && S.SelectedPodcast?.Id == _podcast.Id) S.StopTracking();
         if (_media?.MediaPlayer is { } player) { player.Pause(); player.Dispose(); }
