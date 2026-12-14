@@ -115,7 +115,7 @@ public sealed class MainWindow
     private Grid Backdrop(UIElement content)
     {
         var theme = AppTheme.Find(State.Preferences.Theme);
-        var grid = new Grid();
+        var grid = U.ClipToBounds(new Grid());
         var glow = new Microsoft.UI.Xaml.Shapes.Ellipse
         {
             Width = 620, Height = 620, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,

@@ -63,7 +63,7 @@ public sealed class SettingsView : ViewBase
     {
         var login = new ToggleSwitch { Header = "Open PodTrackio when you sign in to Windows", IsOn = Shell.LaunchAtLogin };
         login.Toggled += (_, _) => { Shell.LaunchAtLogin = login.IsOn; S.SavePreferences(p => p.LaunchAtLogin = login.IsOn); };
-        var focus = new NumberBox { Header = "Focus session length (minutes)", Value = S.Preferences.FocusMinutes, Minimum = 5, Maximum = 120, SmallChange = 5, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, Width = 220 };
+        var focus = new NumberBox { HorizontalAlignment = HorizontalAlignment.Left, Header = "Focus session length (minutes)", Value = S.Preferences.FocusMinutes, Minimum = 5, Maximum = 120, SmallChange = 5, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, Width = 220 };
         focus.ValueChanged += (_, e) => { if (double.IsFinite(e.NewValue)) S.SavePreferences(p => p.FocusMinutes = (int)e.NewValue); };
         return Section("Appearance & behaviour", "\uE790", ThemePicker(), login, focus, U.Caption("Closing the window keeps PodTrackio in the notification area so reminders and focus sessions keep working."));
     }

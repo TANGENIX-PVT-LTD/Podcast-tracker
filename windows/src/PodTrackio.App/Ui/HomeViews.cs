@@ -28,7 +28,7 @@ public sealed class LoginView : ViewBase
         layout.Children.Add(brand);
         layout.Children.Add(card);
 
-        var page = new Grid();
+        var page = U.ClipToBounds(new Grid());
         page.Children.Add(Glow(U.TintColor, 560, HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, -260, -200, 0), 0.20));
         page.Children.Add(Glow(Color.FromArgb(255, 0x22, 0xC3, 0xE6), 520, HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(-160, 0, 0, -220), 0.16));
         page.Children.Add(new ScrollViewer { Content = layout, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });

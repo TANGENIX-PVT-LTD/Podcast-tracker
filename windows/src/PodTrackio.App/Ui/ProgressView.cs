@@ -125,7 +125,7 @@ public sealed class ProgressView : ViewBase
     {
         var day = S.Today();
         var goal = S.HabitSettings.CurrentDailyGoalMinutes;
-        var weekly = new NumberBox { Header = "Weekly goal (hours)", Value = S.Stats.WeeklyGoalHours, Minimum = 0.5, Maximum = 40, SmallChange = 0.5, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, Width = 180 };
+        var weekly = new NumberBox { HorizontalAlignment = HorizontalAlignment.Left, Header = "Weekly goal (hours)", Value = S.Stats.WeeklyGoalHours, Minimum = 0.5, Maximum = 40, SmallChange = 0.5, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Inline, Width = 180 };
         weekly.ValueChanged += (_, e) => { if (double.IsFinite(e.NewValue) && e.NewValue != S.Stats.WeeklyGoalHours) S.SetWeeklyGoal(e.NewValue); };
         var row = new Grid { ColumnSpacing = 16 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

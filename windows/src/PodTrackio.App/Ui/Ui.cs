@@ -155,6 +155,13 @@ public static class U
         return element;
     }
 
+    /// Keeps decorative overflow (the tint glows) inside the element, on screen and in screenshots.
+    public static T ClipToBounds<T>(T element) where T : FrameworkElement
+    {
+        element.SizeChanged += (_, e) => element.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
+        return element;
+    }
+
     public static StackPanel V(double spacing, params UIElement?[] children)
     {
         var panel = new StackPanel { Spacing = spacing };

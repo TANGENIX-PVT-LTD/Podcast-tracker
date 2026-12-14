@@ -77,14 +77,14 @@ public sealed class LibraryView : ViewBase
         categories.Children.Add(Chip("All", null, _categoryId is null, () => _categoryId = null));
         foreach (var c in S.Categories)
             categories.Children.Add(Chip(c.Name, U.CategoryColor(c), _categoryId == c.Id, () => _categoryId = _categoryId == c.Id ? null : c.Id));
-        _chips.Children.Add(new ScrollViewer { Content = categories, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollMode = ScrollMode.Disabled, Padding = new Thickness(0, 0, 0, 2) });
+        _chips.Children.Add(new ScrollViewer { Content = categories, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollMode = ScrollMode.Disabled, Padding = new Thickness(0, 0, 0, 12) });
         if (S.Collections.Count == 0) return;
         var collections = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         collections.Children.Add(U.H(6, U.Icon("\uE8F1", 13, U.SecondaryText), U.Caption("Collections")));
         collections.Children.Add(Chip("All collections", null, _collectionId is null, () => _collectionId = null));
         foreach (var c in S.Collections.OrderBy(c => c.SortOrder))
             collections.Children.Add(Chip(c.Title, null, _collectionId == c.Id, () => _collectionId = _collectionId == c.Id ? null : c.Id));
-        _chips.Children.Add(new ScrollViewer { Content = collections, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollMode = ScrollMode.Disabled, Padding = new Thickness(0, 0, 0, 2) });
+        _chips.Children.Add(new ScrollViewer { Content = collections, HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollMode = ScrollMode.Disabled, Padding = new Thickness(0, 0, 0, 12) });
     }
 
     private Button Chip(string title, Windows.UI.Color? color, bool selected, Action select)
