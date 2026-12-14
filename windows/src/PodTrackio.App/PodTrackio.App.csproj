@@ -14,6 +14,8 @@
     <UseWinUI>true</UseWinUI>
     <!-- Unpackaged, self-contained Windows App SDK: one PodTrackio.exe, no MSIX, no runtime installer. -->
     <WindowsPackageType>None</WindowsPackageType>
+    <!-- Required by the Windows App SDK to embed resources.pri in a single-file publish. -->
+    <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <SelfContained>true</SelfContained>
     <DisableXamlGeneratedMain>true</DisableXamlGeneratedMain>
