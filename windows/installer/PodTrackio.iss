@@ -37,3 +37,26 @@ Root: HKCU; Subkey: "Software\Classes\podtrackio\shell\open\command"; ValueType:
 
 [Run]
 Filename: "{app}\PodTrackio.exe"; Description: "Open PodTrackio"; Flags: nowait postinstall
+
+[Code]
+// PodTrackio keeps running in the tray when its window is closed, which locks its files.
+// Close it before installing or uninstalling.
+procedure CloseRunningPodTrackio();
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM PodTrackio.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(800);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  CloseRunningPodTrackio();
+  Result := '';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  CloseRunningPodTrackio();
+  Result := True;
+end;
