@@ -62,7 +62,7 @@ public sealed class LoginView : ViewBase
     }
 
     private static UIElement Benefit(string glyph, string text) =>
-        U.H(12, U.Icon(glyph, 16, U.TintColor).With(i => i.Width = 22), U.Text(text, 15, secondary: true));
+        U.Line(12, U.Icon(glyph, 16, U.TintColor).With(i => i.Width = 22), U.Text(text, 15, secondary: true));
 
     private static FrameworkElement SignInCard()
     {
@@ -108,7 +108,7 @@ public sealed class LoginView : ViewBase
                 U.Chunky("Continue with Google", () => { _passwordSignIn = false; App.Current.BeginSignIn("google"); }, Chunk.Secondary, glyph: "", fullWidth: true)));
         }
         if (auth.AuthError is { } error) panel.Children.Add(Notice(error));
-        panel.Children.Add(U.H(8, U.Icon("", 12, U.SecondaryText), U.Caption("Signing out never deletes your library from this PC.")));
+        panel.Children.Add(U.Line(8, U.Icon("", 12, U.SecondaryText), U.Caption("Signing out never deletes your library from this PC.")));
         return U.Card(panel, 32, 28);
     }
 
@@ -134,7 +134,7 @@ public sealed class LoginView : ViewBase
         {
             Padding = new Thickness(14), CornerRadius = new CornerRadius(12),
             Background = U.Solid(Play.WithAlpha(orange, 0.10)), BorderBrush = U.Solid(Play.WithAlpha(orange, 0.28)), BorderThickness = new Thickness(1),
-            Child = U.H(10, U.Icon("", 16, orange), U.Text(message, 13).With(t => t.MaxWidth = 300)),
+            Child = U.Line(10, U.Icon("", 16, orange), U.Text(message, 13)),
         };
     }
 }
@@ -179,7 +179,7 @@ public sealed class TodayView : ViewBase
     private static UIElement Assignments()
     {
         var who = S.Manager?.DisplayName is { Length: > 0 } name ? name : "your manager";
-        var list = U.V(12, U.H(10, U.Badge("", U.TintColor, 32, 10, 14), U.Strong($"Assigned by {who}", 18)));
+        var list = U.V(12, U.Line(10, U.Badge("", U.TintColor, 32, 10, 14), U.Strong($"Assigned by {who}", 18)));
         foreach (var a in S.Assignments) list.Children.Add(AssignmentRow(a));
         return U.Card(list);
     }
@@ -204,7 +204,7 @@ public sealed class TodayView : ViewBase
             var goal = new List<string>();
             if (a.DailyGoalMinutes is { } m) goal.Add($"{m:0} min a day");
             if (a.WeeklyGoalHours is { } h) goal.Add($"{h:0.#} h a week");
-            row.Children.Add(U.Row(U.H(10, U.Icon("", 16, U.TintColor), U.Strong(a.Title.Length > 0 ? a.Title : "Learning goal", 15)), chip));
+            row.Children.Add(U.Row(U.Line(10, U.Icon("", 16, U.TintColor), U.Strong(a.Title.Length > 0 ? a.Title : "Learning goal", 15)), chip));
             row.Children.Add(U.Caption(string.Join(" · ", goal)));
         }
         else
@@ -337,11 +337,11 @@ public sealed class TodayView : ViewBase
         {
             var complete = S.HabitLoop.Has($"quest/{day}/{i + 1}/xp");
             list.Children.Add(U.Card(U.Row(
-                U.H(12, U.Badge(complete ? "" : Quests[i].Glyph, complete ? Play.Success : Play.Flame, 40, 12, 18),
+                U.Line(12, U.Badge(complete ? "" : Quests[i].Glyph, complete ? Play.Success : Play.Flame, 40, 12, 18),
                     U.V(6, U.Strong(Quests[i].Title, 15, wrap: false), U.Bar(complete ? 1 : progress[i], complete ? Play.Success : Play.Gold, 10).With(b => b.Width = 220))),
                 U.Strong(complete ? "Done" : "+10 XP", 12, complete ? Play.Success : Play.GoldLip, wrap: false)), 12, 16, 3));
         }
-        list.Children.Add(U.H(10, U.Icon("", 20, Play.Gold),
+        list.Children.Add(U.Line(10, U.Icon("", 20, Play.Gold),
             U.Strong(S.HabitLoop.Has($"chest/{day}") ? "Today’s chest is open" : "Finish all three to open today’s chest", 14, U.SecondaryText)));
         list.Children.Add(U.Caption("Three quests earn a chest: 5/10/20 gems (60/30/10%) and a 15-minute playback XP boost."));
         return new Border { Width = 400, Child = list };
@@ -363,13 +363,13 @@ public sealed class TodayView : ViewBase
         var text = U.V(10,
             U.Strong(next.Title, 20, maxLines: 2),
             next.HasProgress ? U.Bar(next.ProgressPercentage, U.TintColor, 10) : null,
-            U.H(12,
+            U.Line(12,
                 U.Chunky(next.HasProgress ? "Continue learning" : "Start learning", () =>
                 {
                     if (S.TodayRemainingMinutes > 0) S.PrepareCommitment(next, S.TodayRemainingMinutes, "today");
                     W.OpenPlayer(next);
                 }, risk ? Chunk.Flame : Chunk.Primary, glyph: ""),
-                U.Strong(S.StreakProtectedToday ? "Daily goal complete" : $"{remaining} min to today’s goal", 13, U.SecondaryText, wrap: false)));
+                U.Strong(S.StreakProtectedToday ? "Daily goal complete" : $"{remaining} min to today’s goal", 13, U.SecondaryText)));
         text.VerticalAlignment = VerticalAlignment.Center;
         var grid = new Grid { ColumnSpacing = 20 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -394,14 +394,14 @@ public sealed class TodayView : ViewBase
         {
             var podcast = S.Podcasts.FirstOrDefault(p => p.Id == active.PodcastID);
             return U.Card(U.V(12,
-                U.Row(U.H(16, U.Badge("", Play.Flame),
+                U.Row(U.Line(16, U.Badge("", Play.Flame),
                     U.V(3, U.Strong("Focus promise in progress", 17), U.Text($"{Math.Ceiling(active.RemainingSeconds / 60)} of {active.TargetSeconds / 60:0} minutes left" + (podcast is null ? "" : $" · {podcast.Title}"), 13, secondary: true).With(t => t.MaxLines = 2)))),
                 U.Bar(active.Progress, Play.Flame, 12),
                 U.H(10, podcast is null ? null : U.Chunky("Keep going", () => W.OpenPlayer(podcast), Chunk.Flame, glyph: ""),
                     U.Chunky("Cancel promise", S.CancelActiveCommitment, Chunk.Secondary))));
         }
         return U.Card(U.Row(
-            U.H(16, U.Badge("", Play.Flame),
+            U.Line(16, U.Badge("", Play.Flame),
                 U.V(3, U.Strong("About to waste time?", 17), U.Text("Name the impulse. Replace it with one small learning win.", 13, secondary: true))),
             U.Chunky("Rescue me", () => _ = ShowRescue(), Chunk.Flame, glyph: "").With(b => b.IsEnabled = S.NextPodcast is not null)));
     }
@@ -434,7 +434,7 @@ public sealed class TodayView : ViewBase
         var nextTitle = Level.Levels[Math.Min(Level.Levels.Count - 1, level.Number)].Title;
         var toNext = Math.Max(0, level.MinXP + level.XpToNext - S.Stats.TotalXP);
         return U.Card(U.Row(
-            U.H(14,
+            U.Line(14,
                 U.Ring(S.Stats.LevelProgress, Play.Gold, 62, 7, U.Icon("", 22, Play.Gold)),
                 U.V(5, U.Eyebrow($"Level {level.Number}", Play.GoldLip), U.Strong(level.Title, 20, wrap: false),
                     U.Strong(level.XpToNext > 0 ? $"{toNext} XP to {nextTitle}" : "Top level reached", 13, U.SecondaryText, wrap: false))),
@@ -464,7 +464,7 @@ public sealed class TodayView : ViewBase
             days.Children.Add(pip);
         }
         return U.Card(U.V(12,
-            U.H(14, U.Shield(54, color, ""),
+            U.Line(14, U.Shield(54, color, ""),
                 U.V(3, U.Eyebrow($"{league.Title} league", color, 13), U.Strong(line, 17), U.Caption("You vs. your last 4 weeks. Resets Monday."))),
             U.Bar(league.TargetMinutes > 0 ? league.Minutes / league.TargetMinutes : 0, color, 12),
             days));

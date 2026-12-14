@@ -134,6 +134,12 @@ public sealed class AppState
     }
 
     /// Called when the signed-in account changes: the habit ledger is per owner.
+    /// Screenshot preview only (PODTRACKIO_PREVIEW): shows sample team assignments without contacting the server.
+    public void UsePreviewTeam(ManagerInfo manager, List<MemberAssignment> assignments)
+    {
+        Manager = manager; Assignments = assignments; Notify();
+    }
+
     public void AccountChanged()
     {
         Store.SaveHabitLoop(HabitLoop);

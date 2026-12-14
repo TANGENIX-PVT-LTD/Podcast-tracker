@@ -98,6 +98,12 @@ internal static class Preview
         var window = app.Window;
         await Capture(window, Path.Combine(folder, "01-login.png"));
         app.State.Auth.UsePreviewSession("alex@example.com", "Alex Rivera");
+        var library = app.State.Podcasts;
+        app.State.UsePreviewTeam(new ManagerInfo { ManagerId = Guid.NewGuid(), DisplayName = "Sam (Learning lead)" },
+        [
+            new MemberAssignment { Id = Guid.NewGuid(), Kind = "episode", PodcastId = library[1].Id, YoutubeVideoId = library[1].YoutubeVideoId, Title = library[1].Title, Note = "Watch before Thursday's team sync.", TargetPercent = 80, DueAt = DateTimeOffset.Now.AddDays(3), Status = "assigned" },
+            new MemberAssignment { Id = Guid.NewGuid(), Kind = "goal", Title = "Ten minutes a day", Note = "Small and steady this month.", DailyGoalMinutes = 10, Status = "in_progress" },
+        ]);
         window.Render();
         var shots = new (string File, Action Show)[]
         {
@@ -105,8 +111,9 @@ internal static class Preview
             ("03-library.png", () => window.Navigate("library")),
             ("04-progress.png", () => window.Navigate("progress")),
             ("05-brain.png", () => window.Navigate("brain")),
-            ("06-settings.png", () => window.Navigate("settings")),
-            ("07-player.png", () => window.OpenPlayer(app.State.Podcasts[0])),
+            ("06-team.png", () => window.Navigate("team")),
+            ("07-settings.png", () => window.Navigate("settings")),
+            ("08-player.png", () => window.OpenPlayer(app.State.Podcasts[0])),
         };
         foreach (var (file, show) in shots)
         {
@@ -114,21 +121,31 @@ internal static class Preview
             await Capture(window, Path.Combine(folder, file));
         }
         window.ClosePlayer();
+        window.Navigate("today");
+        await Capture(window, Path.Combine(folder, "09-today-1024.png"), 1024, 768);
+        window.Navigate("library");
+        await Capture(window, Path.Combine(folder, "10-library-1024.png"), 1024, 768);
         foreach (var theme in new[] { "midnight", "sunset" })
         {
             app.ApplyTheme(theme);
             window.Navigate("today");
-            await Capture(window, Path.Combine(folder, $"08-today-{theme}.png"));
+            await Capture(window, Path.Combine(folder, $"11-today-{theme}.png"));
         }
         File.WriteAllText(Path.Combine(folder, "done.txt"), "ok");
     }
 
-    private static async Task Capture(MainWindow window, string path)
+    /// CI screens are small (1024x768), so the content is laid out at a fixed size and clipped to it,
+    /// rather than relying on the window's size.
+    private static async Task Capture(MainWindow window, string path, double width = 1280, double height = 800)
     {
+        var root = (FrameworkElement)window.RootElement;
+        root.Width = width; root.Height = height;
+        root.HorizontalAlignment = HorizontalAlignment.Left; root.VerticalAlignment = VerticalAlignment.Top;
+        root.Clip = new Microsoft.UI.Xaml.Media.RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, width, height) };
         // Let layout settle and thumbnails load before rendering.
         await Task.Delay(TimeSpan.FromSeconds(3));
         var target = new RenderTargetBitmap();
-        await target.RenderAsync(window.RootElement);
+        await target.RenderAsync(root);
         var pixels = (await target.GetPixelsAsync()).ToArray();
         using var file = File.Create(path);
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, file.AsRandomAccessStream());

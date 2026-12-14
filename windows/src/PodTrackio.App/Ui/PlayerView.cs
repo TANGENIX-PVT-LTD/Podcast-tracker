@@ -358,7 +358,7 @@ public sealed class PlayerView : ViewBase
                 Padding = new Thickness(12), CornerRadius = new CornerRadius(12), MaxWidth = 360,
                 HorizontalAlignment = mine ? HorizontalAlignment.Right : HorizontalAlignment.Left,
                 Background = mine ? U.Tint : U.Solid(U.TrackColor),
-                Child = new TextBlock { Text = m.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = mine ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White) : null },
+                Child = new TextBlock { Text = m.Text, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Foreground = U.Solid(mine ? Microsoft.UI.Colors.White : U.PrimaryText) },
             });
         }
         if (_asking) _chatList.Children.Add(U.H(8, new ProgressRing { IsActive = true, Width = 16, Height = 16 }, U.Caption("Waiting for your Mac…")));

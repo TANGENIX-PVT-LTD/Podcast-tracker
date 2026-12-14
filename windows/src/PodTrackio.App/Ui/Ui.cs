@@ -98,6 +98,8 @@ public static class U
     public static Color EdgeColor => Dark ? Color.FromArgb(26, 255, 255, 255) : Color.FromArgb(255, 0xE5, 0xE5, 0xE5);
     public static Color LipColor => Dark ? Color.FromArgb(115, 0, 0, 0) : Color.FromArgb(255, 0xE5, 0xE5, 0xE5);
     public static Color TrackColor => Dark ? Color.FromArgb(28, 255, 255, 255) : Color.FromArgb(20, 0, 0, 0);
+    /// Text never gets a null brush: WinUI draws nothing with one, it does not fall back to the theme colour.
+    public static Color PrimaryText => Dark ? Color.FromArgb(255, 0xF4, 0xF6, 0xFA) : Play.Ink;
     public static Color SecondaryText => Dark ? Color.FromArgb(166, 255, 255, 255) : Color.FromArgb(255, 0x6B, 0x70, 0x7B);
 
     // MARK: Type
@@ -106,14 +108,14 @@ public static class U
     {
         Text = text, FontSize = size, FontFamily = Body, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal,
         TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
-        Foreground = secondary ? Solid(SecondaryText) : null, MaxLines = wrap ? 0 : 1,
+        Foreground = Solid(secondary ? SecondaryText : PrimaryText), MaxLines = wrap ? 0 : 1,
     };
 
     /// Play.rounded: the heavy display face for titles, numbers and card headings.
     public static TextBlock Strong(string text, double size, Color? color = null, bool wrap = true, int maxLines = 0) => new()
     {
         Text = text, FontSize = size, FontFamily = Display, FontWeight = size >= 20 ? FontWeights.Bold : FontWeights.SemiBold,
-        Foreground = color is { } c ? Solid(c) : null, TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
+        Foreground = Solid(color ?? PrimaryText), TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
         TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = maxLines, LineHeight = size >= 26 ? size * 1.12 : 0,
     };
 
@@ -133,7 +135,7 @@ public static class U
 
     public static FontIcon Icon(string glyph, double size = 16, Color? color = null) => new()
     {
-        Glyph = glyph, FontSize = size, Foreground = color is { } c ? Solid(c) : null,
+        Glyph = glyph, FontSize = size, Foreground = Solid(color ?? PrimaryText),
     };
 
     // MARK: Layout
@@ -168,6 +170,22 @@ public static class U
     }
 
     /// A row: leading content stretches, trailing items sit at the end (SwiftUI HStack with a Spacer).
+    /// A horizontal line whose last item takes the remaining width, so its text wraps instead of clipping
+    /// (a horizontal StackPanel measures children with infinite width).
+    public static Grid Line(double spacing, params UIElement?[] children)
+    {
+        var items = children.Where(c => c is not null).Cast<UIElement>().ToList();
+        var grid = new Grid { ColumnSpacing = spacing };
+        for (var i = 0; i < items.Count; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = i == items.Count - 1 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+            if (items[i] is FrameworkElement f && f.VerticalAlignment == VerticalAlignment.Stretch) f.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn((FrameworkElement)items[i], i);
+            grid.Children.Add(Detach(items[i]));
+        }
+        return grid;
+    }
+
     public static Grid Row(UIElement leading, params UIElement?[] trailing)
     {
         var grid = new Grid { ColumnSpacing = 12 };
@@ -192,13 +210,27 @@ public static class U
         HorizontalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
     };
 
+    /// Main column plus a side column; below the width both need, the side column moves underneath.
     public static Grid Columns(UIElement left, FrameworkElement right, double rightWidth = 380)
     {
-        var grid = new Grid { ColumnSpacing = 22 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 420 });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(rightWidth) });
-        Grid.SetColumn(right, 1);
+        var grid = new Grid { ColumnSpacing = 22, RowSpacing = 22 };
+        var main = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
+        var side = new ColumnDefinition { Width = new GridLength(rightWidth) };
+        grid.ColumnDefinitions.Add(main);
+        grid.ColumnDefinitions.Add(side);
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.Children.Add(Detach(left)); grid.Children.Add(Detach(right));
+        void Layout(double width)
+        {
+            var stacked = width > 0 && width < 460 + 22 + rightWidth;
+            side.Width = stacked ? new GridLength(0) : new GridLength(rightWidth);
+            grid.ColumnSpacing = stacked ? 0 : 22;
+            Grid.SetColumn(right, stacked ? 0 : 1);
+            Grid.SetRow(right, stacked ? 1 : 0);
+        }
+        Layout(0);
+        grid.SizeChanged += (_, e) => Layout(e.NewSize.Width);
         return grid;
     }
 

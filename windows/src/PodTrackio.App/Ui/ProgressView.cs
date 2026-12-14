@@ -113,7 +113,7 @@ public sealed class ProgressView : ViewBase
         grid.Children.Add(new TextBlock
         {
             Text = $"{day}", FontFamily = U.Display, FontSize = 13, FontWeight = learned || frozen ? Microsoft.UI.Text.FontWeights.Bold : Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = learned || frozen ? U.Solid(Microsoft.UI.Colors.White) : null, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = U.Solid(learned || frozen ? Microsoft.UI.Colors.White : U.PrimaryText), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         });
         if (scheduled) grid.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 6, Height = 6, Fill = U.Solid(Play.Gem), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 1) });
         return grid;
