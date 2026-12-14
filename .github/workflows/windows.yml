@@ -64,6 +64,20 @@ jobs:
       - name: Publish single-file PodTrackio.exe
         run: dotnet publish src/PodTrackio.App -c Release -r win-x64 --self-contained -p:Platform=x64 -p:PublishSingleFile=true -o out
 
+      - name: Smoke test (launch the exe and keep it alive)
+        run: |
+          $env:PODTRACKIO_SMOKE = '1'
+          $log = "$env:LOCALAPPDATA\PodTrackio\crash.log"
+          Remove-Item $log -ErrorAction SilentlyContinue
+          $p = Start-Process out/PodTrackio.exe -PassThru
+          Start-Sleep -Seconds 25
+          $alive = -not $p.HasExited
+          "Alive after 25s: $alive  (exit code: $(if ($p.HasExited) { $p.ExitCode } else { 'n/a' }))"
+          if (Test-Path $log) { "---- crash.log ----"; Get-Content $log }
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-3) } -ErrorAction SilentlyContinue |
+            Select-Object -First 5 | ForEach-Object { "---- event $($_.ProviderName) ----"; $_.Message }
+          if ($alive) { Stop-Process -Id $p.Id -Force } else { throw "PodTrackio.exe exited during startup" }
+
       - name: Check the artifact
         run: |
           $exe = Get-Item out/PodTrackio.exe

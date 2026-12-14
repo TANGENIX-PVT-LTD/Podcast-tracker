@@ -38,7 +38,7 @@ public sealed class App : Application, IXamlMetadataProvider
     public App(string[] args)
     {
         _args = args;
-        UnhandledException += (_, e) => { Debug.WriteLine(e.Exception); e.Handled = true; };
+        UnhandledException += (_, e) => { Debug.WriteLine(e.Exception); try { Directory.CreateDirectory(Path.GetDirectoryName(Program.CrashLog)!); File.AppendAllText(Program.CrashLog, $"{DateTime.Now:u} UI error\n{e.Exception}\n\n"); } catch { } e.Handled = true; };
     }
 
     public IXamlType GetXamlType(Type type) => _metadata.GetXamlType(type);

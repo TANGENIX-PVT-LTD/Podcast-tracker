@@ -16,6 +16,29 @@ public static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => Crash(e.ExceptionObject as Exception);
+        try { return Run(args); }
+        catch (Exception e) { Crash(e); return 1; }
+    }
+
+    internal static readonly string CrashLog = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PodTrackio", "crash.log");
+
+    /// Writes the error to %LOCALAPPDATA%\PodTrackio\crash.log and shows it, so a failed start is never silent.
+    internal static void Crash(Exception? e)
+    {
+        var text = $"{DateTime.Now:u} PodTrackio {typeof(Program).Assembly.GetName().Version}\n{e}\n\n";
+        try { Directory.CreateDirectory(Path.GetDirectoryName(CrashLog)!); File.AppendAllText(CrashLog, text); } catch { }
+        Console.Error.WriteLine(text);
+        if (Environment.GetEnvironmentVariable("PODTRACKIO_SMOKE") == null)
+            MessageBoxW(IntPtr.Zero, $"PodTrackio couldn't start.\n\n{e?.Message}\n\nDetails were saved to:\n{CrashLog}", "PodTrackio", 0x10);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
+
+    private static int Run(string[] args)
+    {
         using var mutex = new Mutex(true, MutexName, out var first);
         if (!first)
         {
