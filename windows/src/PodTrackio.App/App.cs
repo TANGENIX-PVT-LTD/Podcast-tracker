@@ -13,12 +13,11 @@ using PodTrackio.Core.Services;
 namespace PodTrackio.App;
 
 /// <summary>
-/// The WinUI application, written without XAML files: the WinUI control metadata provider is
-/// exposed directly so Fluent styles load.
+/// The WinUI application. App.xaml only merges the Fluent theme resources; its presence also makes
+/// the build generate resources.pri, without which WinUI cannot find its themes and no window opens.
 /// </summary>
-public sealed class App : Application, IXamlMetadataProvider
+public sealed partial class App : Application
 {
-    private readonly XamlControlsXamlMetaDataProvider _metadata = new();
     private readonly string[] _args;
     private readonly CancellationTokenSource _shutdown = new();
     private DispatcherQueueTimer? _minuteTimer, _syncTimer;
@@ -38,16 +37,12 @@ public sealed class App : Application, IXamlMetadataProvider
     public App(string[] args)
     {
         _args = args;
+        InitializeComponent();
         UnhandledException += (_, e) => { Debug.WriteLine(e.Exception); try { Directory.CreateDirectory(Path.GetDirectoryName(Program.CrashLog)!); File.AppendAllText(Program.CrashLog, $"{DateTime.Now:u} UI error\n{e.Exception}\n\n"); } catch { } e.Handled = true; };
     }
 
-    public IXamlType GetXamlType(Type type) => _metadata.GetXamlType(type);
-    public IXamlType GetXamlType(string fullName) => _metadata.GetXamlType(fullName);
-    public XmlnsDefinition[] GetXmlnsDefinitions() => _metadata.GetXmlnsDefinitions();
-
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Resources.MergedDictionaries.Add(new XamlControlsResources());
         Dispatcher = DispatcherQueue.GetForCurrentThread();
 
         var secrets = new CredentialStore();
