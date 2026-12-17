@@ -66,7 +66,7 @@ public sealed class AppState
     {
         if (!Proofs.TryGetValue(p.YoutubeVideoId, out var proof))
             Proofs[p.YoutubeVideoId] = proof = new WatchProof { YoutubeVideoId = p.YoutubeVideoId, PodcastId = p.Id, UpdatedAt = DateTimeOffset.UtcNow };
-        if (p.Duration > 0 && proof.DurationSeconds != p.Duration) proof.SetDuration(p.Duration);
+        if (p.Duration is > 0 and var d && proof.DurationSeconds != d) proof.SetDuration(d);
         return proof;
     }
     private readonly Stopwatch _uptime = Stopwatch.StartNew();
