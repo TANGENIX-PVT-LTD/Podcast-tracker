@@ -50,6 +50,12 @@ public sealed class MainWindow
         if (File.Exists(icon)) _window.AppWindow.SetIcon(icon);
         _window.AppWindow.Closing += (_, e) => Closing?.Invoke(() => e.Cancel = true);
 
+        _window.Activated += (_, e) => _active = e.WindowActivationState != WindowActivationState.Deactivated;
+        State.WindowSignals = () =>
+        {
+            var minimized = _window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized };
+            return (!_active || minimized || !_window.AppWindow.IsVisible, PodTrackio.App.Platform.InputIdle.Seconds() > 600);
+        };
         State.Changed += () => _dirty = true;
         State.Media.Changed += () => _app.Run(() => _dirty = true);
         _app.Brain.Changed += () => _dirty = true;
@@ -66,6 +72,8 @@ public sealed class MainWindow
         ApplyTheme();
         Render();
     }
+
+    private bool _active = true;
 
     public XamlRoot? XamlRoot => _root.XamlRoot;
     public bool IsFullScreen { get; private set; }

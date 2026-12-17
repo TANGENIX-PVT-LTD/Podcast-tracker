@@ -75,6 +75,9 @@ public sealed class LocalStore
 
     public bool HasUnreadablePodcastLibrary => _unreadablePodcastLibrary;
 
+    public void SaveWatchProofs(Dictionary<string, WatchProof> value) => Save(value, "watch_proofs.json");
+    public Dictionary<string, WatchProof> LoadWatchProofs() => Load<Dictionary<string, WatchProof>>("watch_proofs.json") ?? [];
+
     public void SaveStats(UserStats stats) => Save(stats, "user_stats.json");
     public UserStats LoadStats() => Load<UserStats>("user_stats.json") ?? new UserStats();
 

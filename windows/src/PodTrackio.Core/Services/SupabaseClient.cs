@@ -64,6 +64,9 @@ public sealed class SupabaseClient(AppConfig config, AuthService auth, HttpClien
         await Send(HttpMethod.Post, Url($"rest/v1/{table}"), WithUserId(rows), MergeDuplicates, ct: ct).ConfigureAwait(false);
     }
 
+    public Task UpsertWatchProofs(IReadOnlyCollection<WatchProof> proofs, CancellationToken ct = default) =>
+        UpsertOwnedRows(proofs, "watch_proofs", ct);
+
     // MARK: Podcasts
     public async Task<List<Podcast>> FetchPodcasts(CancellationToken ct = default) =>
         Json.Deserialize<List<PodcastDto>>(await FetchOwnedRows("podcasts", ct).ConfigureAwait(false))!.Select(d => d.ToModel()).ToList();

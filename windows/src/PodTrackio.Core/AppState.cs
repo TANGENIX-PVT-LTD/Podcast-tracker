@@ -55,6 +55,20 @@ public sealed class AppState
     public event Action<string, string>? Moment;
 
     private readonly PlaybackCreditTracker _credit = new();
+    private readonly WatchProofRecorder _proofRecorder = new();
+    private Dictionary<string, WatchProof>? _proofs;
+    /// Set by the app: whether the window is behind others or minimized, and whether input has been idle 10 minutes.
+    public Func<(bool Background, bool Idle)> WindowSignals { get; set; } = () => (false, false);
+    /// Set by the player when the video is muted or at zero volume.
+    public bool PlayerMuted { get; set; }
+    private Dictionary<string, WatchProof> Proofs => _proofs ??= Store.LoadWatchProofs();
+    private WatchProof ProofFor(Podcast p)
+    {
+        if (!Proofs.TryGetValue(p.YoutubeVideoId, out var proof))
+            Proofs[p.YoutubeVideoId] = proof = new WatchProof { YoutubeVideoId = p.YoutubeVideoId, PodcastId = p.Id, UpdatedAt = DateTimeOffset.UtcNow };
+        if (p.Duration > 0 && proof.DurationSeconds != p.Duration) proof.SetDuration(p.Duration);
+        return proof;
+    }
     private readonly Stopwatch _uptime = Stopwatch.StartNew();
     private double _checkpointSeconds;
     private int _previousLevel;
@@ -503,10 +517,19 @@ public sealed class AppState
         SaveData();
     }
 
-    public void MarkCompleted(Podcast podcast)
+    public void MarkCompleted(Podcast podcast, bool manual = true)
     {
         if (Podcasts.FirstOrDefault(p => p.Id == podcast.Id) is not { IsCompleted: false } p) return;
         var completedAt = Clock.Truncate(Now);
+        if (manual && MediaStore.IsValidVideoId(p.YoutubeVideoId))
+        {
+            var proof = ProofFor(p);
+            proof.ManualCompletedAt = completedAt;
+            proof.ManualCompletedPercent = Math.Round(proof.WatchedPercent, 1);
+            proof.UpdatedAt = DateTimeOffset.UtcNow;
+            Store.SaveWatchProofs(Proofs);
+            ScheduleProgressSync(p);
+        }
         p.IsCompleted = true; p.CompletedAt = completedAt; p.ScheduledAt = null;
         Media.MarkCompleted(p.YoutubeVideoId, completedAt);
         Stats.PodcastsCompleted++;
@@ -617,6 +640,7 @@ public sealed class AppState
         Stats.ResetWeeklyIfNeeded(Now);
         MutateTodayActivity(a => a.Sessions++);
         _credit.Begin(SelectedPodcast.LastPlaybackPosition, Uptime);
+        _proofRecorder.Begin(SelectedPodcast.LastPlaybackPosition, Uptime);
         Notify();
     }
 
@@ -625,6 +649,8 @@ public sealed class AppState
         if (!IsTracking) return;
         IsTracking = false;
         _credit.Reset();
+        _proofRecorder.Reset();
+        if (_proofs is not null) Store.SaveWatchProofs(_proofs);
         ReconcileHabitLoop();
         Stats.LongestSessionSeconds = Math.Max(Stats.LongestSessionSeconds, CurrentSessionSeconds);
         CurrentSessionSeconds = 0;
@@ -685,7 +711,13 @@ public sealed class AppState
     public void UpdatePlaybackPosition(Guid podcastId, double position)
     {
         if (!double.IsFinite(position) || position < 0 || Podcasts.FirstOrDefault(p => p.Id == podcastId) is not { } p) return;
-        var seconds = _credit.Sample(position, IsTracking && SelectedPodcast?.Id == podcastId, Uptime);
+        var playing = IsTracking && SelectedPodcast?.Id == podcastId;
+        if (MediaStore.IsValidVideoId(p.YoutubeVideoId))
+        {
+            var signals = WindowSignals();
+            _proofRecorder.Sample(ProofFor(p), position, playing, Uptime, new WatchContext(signals.Background, PlayerMuted, signals.Idle));
+        }
+        var seconds = _credit.Sample(position, playing, Uptime);
         if (seconds > 0) TickTracking(seconds);
         p.LastPlaybackPosition = position;
         if (seconds > 0) p.LastWatchedDate = Clock.Truncate(Now);
@@ -710,12 +742,18 @@ public sealed class AppState
         _progressSync[podcast.Id] = cts;
         var snapshot = podcast.Clone();
         var categories = Categories.Select(c => c.Clone()).ToList();
+        var proof = _proofs is not null && _proofs.TryGetValue(podcast.YoutubeVideoId, out var found) ? found.Clone() : null;
         _ = Task.Run(async () =>
         {
             try
             {
                 await Task.Delay(TimeSpan.FromSeconds(4), cts.Token);
                 if (Auth.IsAuthenticated) await Cloud.UpsertPodcasts([snapshot], categories, cts.Token);
+                if (Auth.IsAuthenticated && proof is not null)
+                {
+                    try { await Cloud.UpsertWatchProofs([proof], cts.Token); }
+                    catch (SupabaseException) { }
+                }
             }
             catch (Exception e) when (e is OperationCanceledException or HttpRequestException or SupabaseException) { }
         });

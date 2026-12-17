@@ -180,9 +180,10 @@ public sealed class PlayerView : ViewBase
             player.PlaybackSession.PositionChanged += (s, _) =>
             {
                 var position = s.Position.TotalSeconds;
-                dispatcher.TryEnqueue(() => { if (_media is not null) S.UpdatePlaybackPosition(p.Id, position); });
+                var muted = player.IsMuted || player.Volume <= 0.001;
+                dispatcher.TryEnqueue(() => { if (_media is not null) { S.PlayerMuted = muted; S.UpdatePlaybackPosition(p.Id, position); } });
             };
-            player.MediaEnded += (_, _) => dispatcher.TryEnqueue(() => S.MarkCompleted(Current));
+            player.MediaEnded += (_, _) => dispatcher.TryEnqueue(() => S.MarkCompleted(Current, manual: false));
             return _media;
         }
         _web = new WebView2();
@@ -223,6 +224,7 @@ public sealed class PlayerView : ViewBase
             case "timeUpdate" when value.ValueKind == JsonValueKind.Number: S.UpdatePlaybackPosition(_podcast.Id, value.GetDouble()); break;
             case "durationReady" when value.ValueKind == JsonValueKind.Number: S.UpdateDuration(_podcast.Id, value.GetDouble()); break;
             case "playStateChange": S.HandlePlaybackState(Current, value.GetString() == "playing"); break;
+            case "muted": S.PlayerMuted = value.ValueKind == JsonValueKind.True; break;
             case "playerError":
                 _banner.Content = U.Info("YouTube can't play this video here (it may be private or block embedding). Download it, or open it on YouTube.", InfoBarSeverity.Warning);
                 break;
@@ -242,6 +244,7 @@ public sealed class PlayerView : ViewBase
         window.podTrackioSeek=function(seconds){if(player&&player.seekTo)player.seekTo(seconds,true);};
         function report(){if(player&&player.getCurrentTime&&player.getPlayerState){
             var time=player.getCurrentTime(), duration=player.getDuration();
+            if(player.isMuted&&player.getVolume)post('muted',player.isMuted()||player.getVolume()===0);
             if(Number.isFinite(time))post('timeUpdate',time);
             if(Number.isFinite(duration)&&duration>0)post('durationReady',duration);
             post('playStateChange',player.getPlayerState()===1?'playing':'paused');}}
